@@ -121,8 +121,20 @@ function drawPart(d,th,p){
 function pinMarks(d,th){if(d.shape=='breadboard')return'';return d.pins.map(p=>{if(th.render=='schem')return rect(p.x-2.2,p.y-2.2,4.4,4.4,0,th.stroke,'none',0);return circ(p.x,p.y,d.w>300?2.7:2.3,th.det.pin,th.det.pin==th.bg?'#888':'none',0)}).join('')}
 
 /* ================= wires ================= */
-function wirePath(a,b,route){
+function wirePath(a,b,route,pts){
  const da=DIR[a.s]||[0,0],db=DIR[b.s]||[0,0];
+ if(pts&&pts.length){
+  if(route=='straight')return`M${a.x} ${a.y} `+pts.map(q=>`L${q.x} ${q.y}`).join(' ')+` L${b.x} ${b.y}`;
+  if(route=='curve'){
+   const P=[a,...pts,b],T=P.map((p,i)=>{if(i===0){const dd=Math.max(24,Math.hypot(P[1].x-a.x,P[1].y-a.y)*0.36);return[da[0]*dd,da[1]*dd]}if(i===P.length-1){const dd=Math.max(24,Math.hypot(b.x-P[i-1].x,b.y-P[i-1].y)*0.36);return[-db[0]*dd,-db[1]*dd]}return[(P[i+1].x-P[i-1].x)*0.24,(P[i+1].y-P[i-1].y)*0.24]});
+   let d=`M${P[0].x} ${P[0].y}`;for(let i=0;i<P.length-1;i++){d+=` C${P[i].x+T[i][0]} ${P[i].y+T[i][1]} ${P[i+1].x-T[i+1][0]} ${P[i+1].y-T[i+1][1]} ${P[i+1].x} ${P[i+1].y}`}return d;
+  }
+  const a1=[a.x+da[0]*12,a.y+da[1]*12],b1=[b.x+db[0]*12,b.y+db[1]*12];
+  let d=`M${a.x} ${a.y} L${a1[0]} ${a1[1]}`,cx=a1[0],cy=a1[1];
+  for(const q of pts){if(Math.abs(q.x-cx)>=Math.abs(q.y-cy))d+=` L${q.x} ${cy} L${q.x} ${q.y}`;else d+=` L${cx} ${q.y} L${q.x} ${q.y}`;cx=q.x;cy=q.y}
+  if(da[0]!==0||db[0]!==0)d+=` L${b1[0]} ${cy} L${b1[0]} ${b1[1]}`;else d+=` L${cx} ${b1[1]} L${b1[0]} ${b1[1]}`;
+  return d+` L${b.x} ${b.y}`;
+ }
  if(route=='straight')return`M${a.x} ${a.y} L${b.x} ${b.y}`;
  if(route=='curve'){const dist=Math.hypot(b.x-a.x,b.y-a.y),k=Math.max(28,dist*0.38);return`M${a.x} ${a.y} C${a.x+da[0]*k} ${a.y+da[1]*k} ${b.x+db[0]*k} ${b.y+db[1]*k} ${b.x} ${b.y}`}
  const a1=[a.x+da[0]*14,a.y+da[1]*14],b1=[b.x+db[0]*14,b.y+db[1]*14];
@@ -131,13 +143,14 @@ function wirePath(a,b,route){
 }
 function drawWire(w,s,th,selected,interactive){
  const pa=s.parts.find(p=>p.uid==w.a.p),pb=s.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)return'';
- const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route),c=WCOL(th,WC[w.c]||w.c),W=th.wire.w,o=[];
+ const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route,w.pts),c=WCOL(th,WC[w.c]||w.c),W=th.wire.w,o=[];
  if(th.wire.outline)o.push(`<path d="${d}" fill="none" stroke="${mix(c,'#000000',.45)}" stroke-width="${W+2}" stroke-linecap="round" stroke-linejoin="round"/>`);
  o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`);
  if(th.wire.shine)o.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="${W*0.3}" stroke-linecap="round" transform="translate(-1 -1.2)"/>`);
  if(th.wire.pads)o.push(circ(A.x,A.y,4.5,c),circ(B.x,B.y,4.5,c));
  if(selected)o.push(`<path d="${d}" fill="none" stroke="#f28c28" stroke-width="${W+5}" stroke-opacity=".45" stroke-linecap="round" stroke-dasharray="6 5"/>`);
  if(interactive)o.push(`<path d="${d}" fill="none" stroke="transparent" stroke-width="${Math.max(12,W+8)}" data-wire="${w.id}"/>`);
+ if(selected&&interactive&&w.pts&&w.pts.length)w.pts.forEach((pt,idx)=>o.push(`<circle cx="${pt.x}" cy="${pt.y}" r="5.5" fill="#0f172a" stroke="#f28c28" stroke-width="2.2" data-wpt="${w.id}:${idx}" style="cursor:grab"/>`));
  return o.join('');
 }
 
@@ -163,7 +176,7 @@ function defs(th,pid,vb){
  return`<defs>${g}${bgG}${f}${sb}${ph}${wd}</defs>`;
 }
 function scene(s,th,o){
- // o: {pid, interactive, view|vb, sel, pending, ptr, showPinLabels}
+ // o: {pid, interactive, view|vb, sel, pending, ptr, showPinLabels, marquee, probe, probe2}
  D3ON=!!(th.d3&&P3D);const pid=o.pid,out=[defs(th,pid)],bgFill=th.bg2?`url(#${pid}bg)`:th.bg;
  if(o.vb)out.push(rect(o.vb.x,o.vb.y,o.vb.w,o.vb.h,0,bgFill,'none',0));else out.push(`<rect width="100%" height="100%" fill="${bgFill}"/>`);
  if(th.wood){for(const fl of[`${bgFill}" filter="url(#${pid}wd)`,`url(#${pid}lamp)`,`url(#${pid}vg)`])out.push(o.vb?`<rect x="${o.vb.x}" y="${o.vb.y}" width="${o.vb.w}" height="${o.vb.h}" fill="${fl}"/>`:`<rect width="100%" height="100%" fill="${fl}"/>`)}
@@ -182,20 +195,26 @@ function scene(s,th,o){
  // labels
  for(const p of s.parts){const b=bbox(p);out.push(txt(b.x+b.w/2,b.y+b.h+15,(p.label||PD[p.type].en)+(p.type=='resistor'?' · '+fmtR((p.props&&p.props.r)||220):''),11.5,th.text,th.font,`text-anchor="middle" font-weight="600" stroke="${th.bg}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" ${o.interactive?`data-part="${p.uid}"`:''}`))}
  // pin labels
- for(const p of s.parts){const d=PD[p.type];if(d.noLabels)continue;const show=th.render=='schem'?(d.pins.length<=48):(o.sel&&o.sel.p==p.uid)||(o.view&&o.view.s>1.9);if(!show&&!(o.sel&&o.sel.p==p.uid))continue;
+ const selSet=new Set(o.sel?(o.sel.ps&&o.sel.ps.length?o.sel.ps:(o.sel.p!=null?[o.sel.p]:[])):[]);
+ for(const p of s.parts){const d=PD[p.type];if(d.noLabels)continue;const isSel=selSet.has(p.uid);const show=th.render=='schem'?(d.pins.length<=48):isSel||(o.view&&o.view.s>1.9);if(!show)continue;
   d.pins.forEach((pin,i)=>{const P=pinD(p,i),dd=DIR[P.s],sign=P.lo?1:-1,off=6,fs=d.pins.length>30?6.2:7;let a;
    if(dd[0]!==0){const x=P.x+dd[0]*off*sign;a=txt(x,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="${(dd[0]*sign)>0?'start':'end'}" opacity=".9"`)}
    else{const dir=dd[1]*sign; /* +1 = down */ a=dir>0?txt(P.x-off,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="end" transform="rotate(-90 ${P.x} ${P.y})" opacity=".9"`):txt(P.x+off,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="start" transform="rotate(-90 ${P.x} ${P.y})" opacity=".9"`)}
    out.push(a)})}
- // selection box
- if(o.sel&&o.sel.p!=null){const p=s.parts.find(q=>q.uid==o.sel.p);if(p){const b=bbox(p);out.push(rect(b.x-6,b.y-6,b.w+12,b.h+12,6,'none','#f28c28',1.6,'stroke-dasharray="6 4"'))}}
+ // selection boxes (single or multi-select)
+ for(const uid of selSet){const p=s.parts.find(q=>q.uid==uid);if(p){const b=bbox(p);out.push(rect(b.x-6,b.y-6,b.w+12,b.h+12,6,'none','#f28c28',1.7,'stroke-dasharray="6 4" pointer-events="none"'))}}
+ if(o.marquee)out.push(rect(o.marquee.x,o.marquee.y,o.marquee.w,o.marquee.h,3,'rgba(56,189,248,0.12)','#38bdf8',1.4,'stroke-dasharray="5 3" pointer-events="none"'));
  // pin hit / highlight layer
  if(o.interactive){
   const used=new Set();s.wires.forEach(w=>{used.add(w.a.p+':'+w.a.i);used.add(w.b.p+':'+w.b.i)});
   for(const p of s.parts){const d=PD[p.type];d.pins.forEach((pin,i)=>{const P=pinD(p,i),k=p.uid+':'+i,isP=o.pending&&o.pending.p==p.uid&&o.pending.i==i;
    if(isP)out.push(circ(P.x,P.y,7,'none','#f28c28',2.5));
    out.push(`<circle cx="${P.x}" cy="${P.y}" r="${d.shape=='breadboard'?4.4:d.pins.length>30?5:6.5}" fill="${used.has(k)?'transparent':'rgba(242,140,40,0.001)'}" data-pin="${k}" style="cursor:crosshair"><title>${esc(pname(d)+' — '+pin.n)}</title></circle>`)})}
-  if(o.probe&&o.sim){const[u,i]=o.probe.split(':').map(Number);const p=s.parts.find(q=>q.uid==u);if(p){const P=pinD(p,i),k=o.probe,v=pinVolt(k),ia=o.sim.pinOut[o.sim.net.kinds[k]?k+'#V':k]||0;const t1=PD[p.type].pins[i].n,t2=v==null?'not connected':`${v.toFixed(2)} V`+(Math.abs(ia)>1e-5?` · ${Math.abs(ia)>=1?Math.abs(ia).toFixed(2)+' A':(Math.abs(ia)*1000).toFixed(1)+' mA'}`:'');const tw=Math.max(t1.length,t2.length)*6.2+16;out.push(`<g pointer-events="none">${circ(P.x,P.y,7,'none','#f28c28',2.5)}${rect(P.x+10,P.y-34,tw,30,6,'#111827','#f28c28',1)}${txt(P.x+18,P.y-21,t1,10.5,'#cbd5e1','system-ui,sans-serif')}${txt(P.x+18,P.y-9,t2,11.5,'#ffffff','system-ui,sans-serif','font-weight="700"')}</g>`)}}
+  const drawProbeTag=(k,col,lbl,dy)=>{const[u,i]=k.split(':').map(Number);const p=s.parts.find(q=>q.uid==u);if(!p)return;const P=pinD(p,i),v=pinVolt(k),ia=o.sim.pinOut[o.sim.net.kinds[k]?k+'#V':k]||0;
+   const t1=`${lbl} · ${PD[p.type].pins[i].n}`,t2=v==null?'not connected':`${v.toFixed(2)} V`+(Math.abs(ia)>1e-5?` · ${Math.abs(ia)>=1?Math.abs(ia).toFixed(2)+' A':(Math.abs(ia)*1000).toFixed(1)+' mA'}`:'');
+   const tw=Math.max(t1.length,t2.length)*6.1+16;out.push(`<g pointer-events="none">${circ(P.x,P.y,7,'none',col,2.5)}${rect(P.x+10,P.y-34+dy,tw,30,6,'#0e1117',col,1.2)}${txt(P.x+18,P.y-21+dy,t1,10,col,'system-ui,sans-serif','font-weight="700"')}${txt(P.x+18,P.y-9+dy,t2,11.5,'#f1f5f9','system-ui,sans-serif','font-weight="700"')}</g>`)};
+  if(o.probe&&o.sim)drawProbeTag(o.probe,'#38bdf8','CH1',0);
+  if(o.probe2&&o.sim)drawProbeTag(o.probe2,'#f28c28','CH2',o.probe===o.probe2?34:0);
   if(o.pending&&o.ptr){const p=s.parts.find(q=>q.uid==o.pending.p);if(p){const P=pinD(p,o.pending.i);out.push(line(P.x,P.y,o.ptr.x,o.ptr.y,'#f28c28',2,'stroke-dasharray="5 4"'))}}
  }
  out.push('</g>');return out.join('');
@@ -211,7 +230,7 @@ function simOverlay(p,d,th,r,pid){
  if(d.cat=='mcu'&&v.on)o.push(circ(d.w-14,d.h-14,3.5,'#39ff6a','none',0,'opacity=".95"'),circ(d.w-14,d.h-14,7,'#39ff6a','none',0,`opacity=".35" filter="url(#${pid}sb)"`));
  if(v.b){let lx=w/2,ly=22;const tot=v.b.reduce((a,x)=>a+x.b,0);if(tot>0.02){let col=v.b.length==1?v.b[0].col:'#ffffff';if(v.b.length>1){const rgb=[0,0,0];v.b.forEach(x=>{const c=hx(x.col);c.forEach((q,i)=>rgb[i]+=q*x.b)});const m=Math.max(...rgb,1);col=toHex(rgb.map(q=>q/m*255))}
   const b=Math.min(1,tot);o.push(`<g pointer-events="none"><circle cx="${lx}" cy="${ly}" r="${12+16*b}" fill="${col}" opacity="${(.25+.5*b).toFixed(2)}" filter="url(#${pid}sb)"/><circle cx="${lx}" cy="${ly}" r="${5+4*b}" fill="#ffffff" opacity="${(.4+.5*b).toFixed(2)}"/></g>`)}}
- if(v.ang!=null&&(d.id=='sg90'||d.id=='mg996r')){const cx=w-28,cy=h/2,a=v.ang-90;o.push(`<g transform="rotate(${a} ${cx} ${cy})" pointer-events="none"><rect x="${cx-3.5}" y="${cy-h/2-6}" width="7" height="${h/2+6}" rx="3.5" fill="#ffffff" stroke="#f28c28" stroke-width="1.5"/></g>`)}
+ if(v.ang!=null&&SERVO[d.id]){const cx=w-28,cy=h/2,a=v.ang-90;o.push(`<g transform="rotate(${a} ${cx} ${cy})" pointer-events="none"><rect x="${cx-3.5}" y="${cy-h/2-6}" width="7" height="${h/2+6}" rx="3.5" fill="#ffffff" stroke="#f28c28" stroke-width="1.5"/></g>`)}
  if(v.spd!=null&&(d.id=='dcmotor')){o.push(`<g pointer-events="none"><circle cx="${w-4}" cy="${h/2}" r="9" fill="none" stroke="#f28c28" stroke-width="2" stroke-dasharray="6 4">${spin(w-4,h/2,v.spd)}</circle></g>`)}
  if(v.spd!=null&&(d.id=='bldc'||d.id=='stepper'||d.id=='nema17'||d.id=='vibmotor')){const cx=w/2+4,cy=h/2,rr=Math.min(w,h)/2-6;o.push(`<g pointer-events="none"><g>${line(cx-rr*1.3,cy,cx+rr*1.3,cy,'#f28c28',4)}${line(cx,cy-rr*1.3,cx,cy+rr*1.3,'#f28c28',2,'opacity=".5"')}${spin(cx,cy,v.spd)}</g></g>`)}
  if(v.on&&d.id=='laser')o.push(`<g pointer-events="none">${line(w,h/2,w+42,h/2,'#ff2a2a',2.2,'opacity=".85"')}${circ(w+42,h/2,5,'#ff2a2a','none',0,`opacity=".75" filter="url(#${pid}sb)"`)}${circ(w+42,h/2,2.2,'#fff','none',0)}</g>`);
@@ -229,7 +248,7 @@ function wireKeys(w,s){const r=SIM.res;if(!r)return[];const ka=w.a.p+':'+w.a.i,k
 function simWires(s,th,R){const o=[];
  for(const w of s.wires){const pa=s.parts.find(p=>p.uid==w.a.p),pb=s.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)continue;
   const[ka,kb]=wireKeys(w,s),Ia=R.pinOut[ka]||0,Ib=R.pinOut[kb]||0,m=Math.max(Math.abs(Ia),Math.abs(Ib));if(m<2e-4)continue;
-  const fwd=(Ia>0)||(Ib<0&&!(Ia<0));const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route);
+  const fwd=(Ia>0)||(Ib<0&&!(Ia<0));const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route,w.pts);
   const dur=Math.min(2.2,Math.max(.25,1.8-Math.log10(m*1000)*0.45)).toFixed(2);
   o.push(`<path d="${d}" fill="none" stroke="${th.dark?'#ffffff':'#ffd54a'}" stroke-opacity=".9" stroke-width="${Math.max(1.6,th.wire.w*0.45)}" stroke-dasharray="3 11" stroke-linecap="round" pointer-events="none">${anim('stroke-dashoffset',0,fwd?-14:14,dur)}</path>`)}
  return o.join('')}

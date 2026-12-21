@@ -172,7 +172,7 @@ function mkCtx(p,net,E,X,S,run){
   wired:name=>{const ix=pinIdxs(d,name);return ix.some(i=>net.wired.has(p.uid+':'+i))},
   // the GPIO (if any) that drives the net of this pin
   drive:name=>{const i=node(name);return i>=0?(run.drivers[i]||null):null},
-  driven:name=>{const dr=c.drive(name);return!!(dr&&dr.on&&dr.mode!='in'&&dr.mode!='low')},
+  driven:name=>{const dr=c.drive(name);return!!(dr&&dr.on&&(dr.mode=='high'||dr.mode=='pwm'||(dr.mode=='pulse'&&dr.phase)))},
   boardOn:name=>{const i=node(name);return i>=0&&!!run.boardNodes[i]}};
  return c;
 }
@@ -186,7 +186,7 @@ function boardModel(type){const B=BOARDS[type];return{
    if(st.conv>0)c.Is(inp.p,'GND',st.conv,'conv');}
   c.d.pins.forEach((pin,i)=>{if(!B.gpio.test(tok(pin.n)))return;const k=c.p.uid+':'+i;if(!c.run.net.wired.has(k))return;
    const ctl=SIM.ctl[k]||{mode:'in'};const nm=pin.n;
-   if(st.act&&ctl.mode!='in'){const v=ctl.mode=='high'?B.logic:ctl.mode=='low'?0:B.logic*(ctl.duty??.5);c.Vs(nm,'GND',v,B.imp,'g'+i)}
+   if(st.act&&ctl.mode!='in'){const v=ctl.mode=='high'?B.logic:ctl.mode=='low'?0:ctl.mode=='pulse'?(ctl.phase?B.logic:0):B.logic*(ctl.duty??.5);c.Vs(nm,'GND',v,B.imp,'g'+i)}
    else c.R(nm,'GND',1e6,'g'+i)})},
  upd(c){const st=c.st;let act=0,vin=0;B.inputs.forEach((inp,i)=>{const v=c.vd(inp.p,'GND');if(!act&&v>=inp.min&&v<=inp.abs){act=i+1;vin=v}});
   let conv=0;if(act){let k=0;for(const r of B.rails){k++;const ir=-c.I('rail'+k);if(ir>0)conv+=ir*r.v/(.85*Math.max(vin,1))}}
@@ -457,9 +457,13 @@ function registerCustom(def){if(!PD[def.id]){PARTS.push(def)}else{Object.assign(
  const pw=def.pwr;if(pw&&pw.vcc&&pw.gnd&&pinIdxs(def,pw.vcc).length&&pinIdxs(def,pw.gnd).length){MODS[def.id]=M(pw.vcc,pw.gnd,+pw.min||3,+pw.max||5.5,+pw.abs||(+pw.max||5.5)+0.5,Math.max(.0005,(+pw.mA||20)/1000),{read:()=>'powered'});MODELS[def.id]=modModel(def.id)}
  else MODELS[def.id]={build(){},upd:()=>false,rep:()=>({state:'ok',read:'',msgs:[]})}}
 
-/* ---------- breadboard plug-in detection (pin lands on a hole) ---------- */
+/* ---------- breadboard plug-in detection (pin lands on or near a hole) ---------- */
 function plugMap(st){const out=[];const bbs=st.parts.filter(p=>PD[p.type]&&PD[p.type].shape=='breadboard');if(!bbs.length)return out;
- const holes=new Map();for(const b of bbs)PD[b.type].pins.forEach((pin,i)=>{const P=pinW(b,i);holes.set(Math.round(P.x)+','+Math.round(P.y),b.uid+':'+i)});
- for(const p of st.parts){const d=PD[p.type];if(!d||d.shape=='breadboard')continue;d.pins.forEach((pin,i)=>{const P=pinW(p,i);const h=holes.get(Math.round(P.x)+','+Math.round(P.y));if(h)out.push([p.uid+':'+i,h])})}
+ const holes=new Map(),hlist=[];for(const b of bbs)PD[b.type].pins.forEach((pin,i)=>{const P=pinW(b,i),key=b.uid+':'+i;holes.set(Math.round(P.x)+','+Math.round(P.y),key);hlist.push({x:P.x,y:P.y,key})});
+ const used=new Set();
+ for(const p of st.parts){const d=PD[p.type];if(!d||d.shape=='breadboard')continue;d.pins.forEach((pin,i)=>{const P=pinW(p,i),ex=holes.get(Math.round(P.x)+','+Math.round(P.y));
+  if(ex&&!used.has(ex)){used.add(ex);out.push([p.uid+':'+i,ex]);return}
+  let best=null,bd=3.5;for(const h of hlist){if(used.has(h.key))continue;const dd=Math.hypot(P.x-h.x,P.y-h.y);if(dd<=bd){bd=dd;best=h.key}}
+  if(best){used.add(best);out.push([p.uid+':'+i,best])}})}
  return out}
 MODELS.breadboard={build(){},upd:()=>false,rep:()=>({state:'ok',read:'',msgs:[]})};

@@ -1,5 +1,5 @@
 // CircuitCraft offline cache: the app keeps working without internet once opened.
-const C='circuitcraft-v9',F=['./','index.html','parts.js','draw.js','sim.js','ai.js','code.js','pcb.js','app.js','icon.svg','manifest.webmanifest'];
+const C='circuitcraft-v10',F=['./','index.html','parts.js','draw.js','sim.js','ai.js','code.js','pcb.js','app.js','icon.svg','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
