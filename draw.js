@@ -3,6 +3,9 @@
 const SIDES=['t','r','b','l'],DIR={t:[0,-1],r:[1,0],b:[0,1],l:[-1,0]};
 function rotPt(p,x,y){const d=PD[p.type],cx=d.w/2,cy=d.h/2,a=(p.rot||0)*Math.PI/180,dx=x-cx,dy=y-cy,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));return[p.x+cx+dx*c-dy*s,p.y+cy+dx*s+dy*c]}
 function pinW(p,i){const pin=PD[p.type].pins[i],[x,y]=rotPt(p,pin.x,pin.y),k=((p.rot||0)/90)|0;return{x,y,s:SIDES[(SIDES.indexOf(pin.s)+k)%4],n:pin.n,lo:pin.lo}}
+let P3D=null,D3ON=false;const D3={c:Math.cos(28*Math.PI/180),s:Math.sin(28*Math.PI/180)};
+function pinD(p,i){const P=pinW(p,i);if(D3ON&&P3D&&P3D[p.type]){const z=P3D[p.type].z[i]||0;P.y-=z*D3.s/D3.c}return P}
+function spr3(d){return D3ON&&P3D&&P3D[d.id]?P3D[d.id]:null}
 function bbox(p){const d=PD[p.type],sw=(p.rot||0)%180!=0,w=sw?d.h:d.w,h=sw?d.w:d.h,cx=p.x+d.w/2,cy=p.y+d.h/2;return{x:cx-w/2,y:cy-h/2,w,h}}
 function sceneBounds(s){if(!s.parts.length)return{x:0,y:0,w:400,h:300};let a=1e9,b=1e9,c=-1e9,e=-1e9;for(const p of s.parts){const q=bbox(p);a=Math.min(a,q.x);b=Math.min(b,q.y);c=Math.max(c,q.x+q.w);e=Math.max(e,q.y+q.h+18)}return{x:a-40,y:b-40,w:c-a+80,h:e-b+80}}
 
@@ -128,7 +131,7 @@ function wirePath(a,b,route){
 }
 function drawWire(w,s,th,selected,interactive){
  const pa=s.parts.find(p=>p.uid==w.a.p),pb=s.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)return'';
- const A=pinW(pa,w.a.i),B=pinW(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route),c=WCOL(th,WC[w.c]||w.c),W=th.wire.w,o=[];
+ const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route),c=WCOL(th,WC[w.c]||w.c),W=th.wire.w,o=[];
  if(th.wire.outline)o.push(`<path d="${d}" fill="none" stroke="${mix(c,'#000000',.45)}" stroke-width="${W+2}" stroke-linecap="round" stroke-linejoin="round"/>`);
  o.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${W}" stroke-linecap="round" stroke-linejoin="round"/>`);
  if(th.wire.shine)o.push(`<path d="${d}" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="${W*0.3}" stroke-linecap="round" transform="translate(-1 -1.2)"/>`);
@@ -161,24 +164,26 @@ function defs(th,pid,vb){
 }
 function scene(s,th,o){
  // o: {pid, interactive, view|vb, sel, pending, ptr, showPinLabels}
- const pid=o.pid,out=[defs(th,pid)],bgFill=th.bg2?`url(#${pid}bg)`:th.bg;
+ D3ON=!!(th.d3&&P3D);const pid=o.pid,out=[defs(th,pid)],bgFill=th.bg2?`url(#${pid}bg)`:th.bg;
  if(o.vb)out.push(rect(o.vb.x,o.vb.y,o.vb.w,o.vb.h,0,bgFill,'none',0));else out.push(`<rect width="100%" height="100%" fill="${bgFill}"/>`);
  if(th.wood){for(const fl of[`${bgFill}" filter="url(#${pid}wd)`,`url(#${pid}lamp)`,`url(#${pid}vg)`])out.push(o.vb?`<rect x="${o.vb.x}" y="${o.vb.y}" width="${o.vb.w}" height="${o.vb.h}" fill="${fl}"/>`:`<rect width="100%" height="100%" fill="${fl}"/>`)}
- out.push(o.view?`<g transform="translate(${o.view.tx} ${o.view.ty}) scale(${o.view.s})">`:'<g>');
+ out.push(o.view?`<g transform="translate(${o.view.tx} ${o.view.ty}) scale(${o.view.s})${D3ON?` scale(1 ${D3.c})`:''}">`:(D3ON?`<g transform="scale(1 ${D3.c})">`:'<g>'));
  if(th.grid!='none')out.push(o.vb?rect(o.vb.x,o.vb.y,o.vb.w,o.vb.h,0,`url(#${pid}g)`,'none',0):rect(-20000,-20000,40000,40000,0,`url(#${pid}g)`,'none',0));
  out.push(`<g ${th.filter?`filter="url(#${pid}f)"`:''}>`);
  const ord=[...s.parts.filter(p=>PD[p.type]&&PD[p.type].shape=='breadboard'),...s.parts.filter(p=>!PD[p.type]||PD[p.type].shape!='breadboard')];
- for(const p of ord){const d=PD[p.type];if(!d)continue;out.push(`<g ${o.interactive?`data-part="${p.uid}" style="cursor:${o.sim?'pointer':'move'}"`:''} ${th.photo?`filter="url(#${pid}ds)"`:''} transform="translate(${p.x} ${p.y}) rotate(${p.rot||0} ${d.w/2} ${d.h/2})">${th.fidget?`<g class="fz${o.jig==p.uid?' jig':''}">`:'<g>'}${drawPart(d,th,p)}${pinMarks(d,th)}</g>${o.sim?simOverlay(p,d,th,o.sim.rep[p.uid],pid):''}</g>`)}
- out.push(th.photo?`<g filter="url(#${pid}ds)">`:'<g>');for(const w of s.wires)out.push(drawWire(w,s,th,o.sel&&o.sel.w==w.id,o.interactive));out.push('</g>');
+ if(D3ON){const cyc=p=>p.y+PD[p.type].h/2;ord.sort((a,b)=>(PD[a.type].shape=='breadboard'?-1e6:cyc(a))-(PD[b.type].shape=='breadboard'?-1e6:cyc(b)))}
+ for(const p of ord){const d=PD[p.type];if(!d)continue;const sp=spr3(d);out.push(`<g ${o.interactive?`data-part="${p.uid}" style="cursor:${o.sim?'pointer':'move'}"`:''} ${th.photo&&!sp?`filter="url(#${pid}ds)"`:''} transform="translate(${p.x} ${p.y}) rotate(${p.rot||0} ${d.w/2} ${d.h/2})">${sp?sprite3d(p,d,sp):`${th.fidget?`<g class="fz${o.jig==p.uid?' jig':''}">`:'<g>'}${drawPart(d,th,p)}${pinMarks(d,th)}</g>`}${o.sim?simOverlay(p,d,th,o.sim.rep[p.uid],pid):''}</g>`)}
+ out.push(th.photo?`<g filter="url(#${pid}ds)">`:'<g>');for(const w of s.wires)out.push(drawWire(w,s,th,(o.sel&&o.sel.w==w.id)||(o.hiW&&o.hiW.has(w.id)),o.interactive));
+ if(o.hiK&&o.hiK.size){for(const k of o.hiK){const[u,i]=k.split(':').map(Number);const p=s.parts.find(q=>q.uid==u);if(!p||!PD[p.type]||PD[p.type].shape=='breadboard')continue;const P=pinD(p,i);out.push(circ(P.x,P.y,5.5,'none','#38bdf8',2.2,'pointer-events="none"'))}}out.push('</g>');
  if(o.sim)out.push(simWires(s,th,o.sim));
  out.push('</g>');
- if(o.interactive){for(const[k,h]of plugMap(s)){const[u,i]=h.split(':').map(Number);const b=s.parts.find(q=>q.uid==u);if(!b)continue;const P=pinW(b,i);out.push(rect(P.x-3.6,P.y-3.6,7.2,7.2,1.5,'none','#22c55e',1.6,'pointer-events="none"'))}}
+ if(o.interactive){for(const[k,h]of plugMap(s)){const[u,i]=h.split(':').map(Number);const b=s.parts.find(q=>q.uid==u);if(!b)continue;const P=pinD(b,i);out.push(rect(P.x-3.6,P.y-3.6,7.2,7.2,1.5,'none','#22c55e',1.6,'pointer-events="none"'))}}
  if(o.sim)out.push(simBadges(s,th,o.sim,o));
  // labels
  for(const p of s.parts){const b=bbox(p);out.push(txt(b.x+b.w/2,b.y+b.h+15,(p.label||PD[p.type].en)+(p.type=='resistor'?' · '+fmtR((p.props&&p.props.r)||220):''),11.5,th.text,th.font,`text-anchor="middle" font-weight="600" stroke="${th.bg}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" ${o.interactive?`data-part="${p.uid}"`:''}`))}
  // pin labels
  for(const p of s.parts){const d=PD[p.type];if(d.noLabels)continue;const show=th.render=='schem'?(d.pins.length<=48):(o.sel&&o.sel.p==p.uid)||(o.view&&o.view.s>1.9);if(!show&&!(o.sel&&o.sel.p==p.uid))continue;
-  d.pins.forEach((pin,i)=>{const P=pinW(p,i),dd=DIR[P.s],sign=P.lo?1:-1,off=6,fs=d.pins.length>30?6.2:7;let a;
+  d.pins.forEach((pin,i)=>{const P=pinD(p,i),dd=DIR[P.s],sign=P.lo?1:-1,off=6,fs=d.pins.length>30?6.2:7;let a;
    if(dd[0]!==0){const x=P.x+dd[0]*off*sign;a=txt(x,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="${(dd[0]*sign)>0?'start':'end'}" opacity=".9"`)}
    else{const dir=dd[1]*sign; /* +1 = down */ a=dir>0?txt(P.x-off,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="end" transform="rotate(-90 ${P.x} ${P.y})" opacity=".9"`):txt(P.x+off,P.y+2.4,P.n,fs,th.text,th.font,`text-anchor="start" transform="rotate(-90 ${P.x} ${P.y})" opacity=".9"`)}
    out.push(a)})}
@@ -187,11 +192,11 @@ function scene(s,th,o){
  // pin hit / highlight layer
  if(o.interactive){
   const used=new Set();s.wires.forEach(w=>{used.add(w.a.p+':'+w.a.i);used.add(w.b.p+':'+w.b.i)});
-  for(const p of s.parts){const d=PD[p.type];d.pins.forEach((pin,i)=>{const P=pinW(p,i),k=p.uid+':'+i,isP=o.pending&&o.pending.p==p.uid&&o.pending.i==i;
+  for(const p of s.parts){const d=PD[p.type];d.pins.forEach((pin,i)=>{const P=pinD(p,i),k=p.uid+':'+i,isP=o.pending&&o.pending.p==p.uid&&o.pending.i==i;
    if(isP)out.push(circ(P.x,P.y,7,'none','#f28c28',2.5));
    out.push(`<circle cx="${P.x}" cy="${P.y}" r="${d.shape=='breadboard'?4.4:d.pins.length>30?5:6.5}" fill="${used.has(k)?'transparent':'rgba(242,140,40,0.001)'}" data-pin="${k}" style="cursor:crosshair"><title>${esc(pname(d)+' — '+pin.n)}</title></circle>`)})}
-  if(o.probe&&o.sim){const[u,i]=o.probe.split(':').map(Number);const p=s.parts.find(q=>q.uid==u);if(p){const P=pinW(p,i),k=o.probe,v=pinVolt(k),ia=o.sim.pinOut[o.sim.net.kinds[k]?k+'#V':k]||0;const t1=PD[p.type].pins[i].n,t2=v==null?'not connected':`${v.toFixed(2)} V`+(Math.abs(ia)>1e-5?` · ${Math.abs(ia)>=1?Math.abs(ia).toFixed(2)+' A':(Math.abs(ia)*1000).toFixed(1)+' mA'}`:'');const tw=Math.max(t1.length,t2.length)*6.2+16;out.push(`<g pointer-events="none">${circ(P.x,P.y,7,'none','#f28c28',2.5)}${rect(P.x+10,P.y-34,tw,30,6,'#111827','#f28c28',1)}${txt(P.x+18,P.y-21,t1,10.5,'#cbd5e1','system-ui,sans-serif')}${txt(P.x+18,P.y-9,t2,11.5,'#ffffff','system-ui,sans-serif','font-weight="700"')}</g>`)}}
-  if(o.pending&&o.ptr){const p=s.parts.find(q=>q.uid==o.pending.p);if(p){const P=pinW(p,o.pending.i);out.push(line(P.x,P.y,o.ptr.x,o.ptr.y,'#f28c28',2,'stroke-dasharray="5 4"'))}}
+  if(o.probe&&o.sim){const[u,i]=o.probe.split(':').map(Number);const p=s.parts.find(q=>q.uid==u);if(p){const P=pinD(p,i),k=o.probe,v=pinVolt(k),ia=o.sim.pinOut[o.sim.net.kinds[k]?k+'#V':k]||0;const t1=PD[p.type].pins[i].n,t2=v==null?'not connected':`${v.toFixed(2)} V`+(Math.abs(ia)>1e-5?` · ${Math.abs(ia)>=1?Math.abs(ia).toFixed(2)+' A':(Math.abs(ia)*1000).toFixed(1)+' mA'}`:'');const tw=Math.max(t1.length,t2.length)*6.2+16;out.push(`<g pointer-events="none">${circ(P.x,P.y,7,'none','#f28c28',2.5)}${rect(P.x+10,P.y-34,tw,30,6,'#111827','#f28c28',1)}${txt(P.x+18,P.y-21,t1,10.5,'#cbd5e1','system-ui,sans-serif')}${txt(P.x+18,P.y-9,t2,11.5,'#ffffff','system-ui,sans-serif','font-weight="700"')}</g>`)}}
+  if(o.pending&&o.ptr){const p=s.parts.find(q=>q.uid==o.pending.p);if(p){const P=pinD(p,o.pending.i);out.push(line(P.x,P.y,o.ptr.x,o.ptr.y,'#f28c28',2,'stroke-dasharray="5 4"'))}}
  }
  out.push('</g>');return out.join('');
 }
@@ -223,13 +228,13 @@ function wireKeys(w,s){const r=SIM.res;if(!r)return[];const ka=w.a.p+':'+w.a.i,k
 function simWires(s,th,R){const o=[];
  for(const w of s.wires){const pa=s.parts.find(p=>p.uid==w.a.p),pb=s.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)continue;
   const[ka,kb]=wireKeys(w,s),Ia=R.pinOut[ka]||0,Ib=R.pinOut[kb]||0,m=Math.max(Math.abs(Ia),Math.abs(Ib));if(m<2e-4)continue;
-  const fwd=(Ia>0)||(Ib<0&&!(Ia<0));const A=pinW(pa,w.a.i),B=pinW(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route);
+  const fwd=(Ia>0)||(Ib<0&&!(Ia<0));const A=pinD(pa,w.a.i),B=pinD(pb,w.b.i),d=wirePath(A,B,ROUTE||th.wire.route);
   const dur=Math.min(2.2,Math.max(.25,1.8-Math.log10(m*1000)*0.45)).toFixed(2);
   o.push(`<path d="${d}" fill="none" stroke="${th.dark?'#ffffff':'#ffd54a'}" stroke-opacity=".9" stroke-width="${Math.max(1.6,th.wire.w*0.45)}" stroke-dasharray="3 11" stroke-linecap="round" pointer-events="none">${anim('stroke-dashoffset',0,fwd?-14:14,dur)}</path>`)}
  return o.join('')}
 function simBadges(s,th,R,opt){const o=[];const seen=new Set();
  if(SIM.showV)for(const w of s.wires){const pa=s.parts.find(p=>p.uid==w.a.p),pb=s.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)continue;const[ka]=wireKeys(w,s);const n=R.net.nodeOf.get(ka);if(n==null||seen.has(n))continue;seen.add(n);
-  const v=R.X[n];if(Math.abs(v)<0.02)continue;const A=pinW(pa,w.a.i),dd=DIR[A.s];const x=A.x+dd[0]*22,y=A.y+dd[1]*22;const t=`${v.toFixed(v>=10?1:2)} V`;const tw=t.length*6.3+10;
+  const v=R.X[n];if(Math.abs(v)<0.02)continue;const A=pinD(pa,w.a.i),dd=DIR[A.s];const x=A.x+dd[0]*22,y=A.y+dd[1]*22;const t=`${v.toFixed(v>=10?1:2)} V`;const tw=t.length*6.3+10;
   o.push(`<g pointer-events="none">${rect(x-tw/2,y-8,tw,16,8,'#0f172a','#38bdf8',1,'opacity=".92"')}${txt(x,y+4,t,10.5,'#e0f2fe','system-ui,sans-serif','text-anchor="middle" font-weight="700"')}</g>`)}
  const COL={ok:'#22c55e',off:'#94a3b8',warn:'#f59e0b',err:'#ef4444',burnt:'#ef4444'};
  for(const p of s.parts){const r=R.rep[p.uid];if(!r)continue;const b=bbox(p);const c=COL[r.state]||'#94a3b8';
@@ -292,3 +297,6 @@ const DETAIL={
 DETAIL.mega=DETAIL.uno;DETAIL.esp8266=DETAIL.esp32;
 
 function detailOn(d,th){return(['real','desert','kids'].includes(th.fill)||th.photo)&&!!DETAIL[d.id]}
+
+function sprite3d(p,d,sp){const r=(((p.rot||0)%360)+360)%360,rr=[0,90,180,270].includes(r)?r:0,b=sp.r[rr];
+ return`<rect x="0" y="0" width="${d.w}" height="${d.h}" fill="transparent"/><g transform="rotate(${-(p.rot||0)} ${d.w/2} ${d.h/2}) translate(${d.w/2} ${d.h/2}) scale(1 ${(1/D3.c).toFixed(5)})" pointer-events="none"><image href="${(window.SPRITE_DATA&&SPRITE_DATA[d.id+'_'+rr])||`p3d/${d.id}_${rr}.webp`}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" preserveAspectRatio="none"/></g>`}

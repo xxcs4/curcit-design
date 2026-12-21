@@ -27,6 +27,7 @@ body.fidget [data-part]:hover .fz:not(.jig){animation:wob 1.2s ease-in-out infin
 #stage.shake{animation:shk .45s}
 @keyframes shk{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(2px)}}
 @media (prefers-reduced-motion:reduce){.fz.jig,.cf,#stage.shake,body.fidget [data-part]:hover .fz{animation:none!important}.cf{display:none}}
+#hbody{padding:4px 16px 18px;overflow:auto;max-height:75vh}#hbody h4{margin:14px 0 6px}#hbody .tbl{width:100%;border-collapse:collapse;font-size:13.5px}#hbody td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}#hbody kbd{background:#2b3240;border:1px solid #444c5c;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:12px ui-monospace,monospace;white-space:nowrap}#hbody ul{margin:4px 0;padding-left:20px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -193,6 +194,7 @@ pre.code{background:#0b0d12;border:1px solid var(--bd);border-radius:10px;paddin
 <div id="menu"></div>
 <div id="modal"><div class="mwrap"><div class="mhead"><h3 data-i="pickStyle">Choose a drawing style</h3><button class="btn icon" id="mClose" aria-label="Close">✕</button></div><div class="sgrid" id="sgrid"></div></div></div>
 <div id="pmodal" class="pm"><div class="mwrap" style="max-width:560px"><div class="mhead"><h3 data-i="photoTitle">Add your own part from a photo</h3><button class="btn icon" id="pClose" aria-label="Close">✕</button></div><div id="pbody"></div></div></div>
+<div id="hmodal" class="pm"><div class="mwrap" style="max-width:640px"><div class="mhead"><h3>CircuitCraft</h3><button class="btn icon" id="hClose" aria-label="Close">✕</button></div><div id="hbody" class="hbody"></div></div></div>
 <div id="toast"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <script src="parts.js"></script>

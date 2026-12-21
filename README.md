@@ -7,7 +7,7 @@ Free, in the browser, no installation, works on phones. English and العربي
 ## What it does
 - **Design:** 86 parts: Arduino, ESP32, Raspberry Pi, sensors, motors, power, displays, radios.
   - There's a **breadboard**: drop a part so its legs land on the holes and it connects by itself, like on a real breadboard.
-  - 25 drawing styles, including **three photorealistic ones** (workbench mat, studio white, wooden desk) with detailed Uno, Nano, ESP32 and Raspberry Pi 5 boards, and a **Playful fidget** style: tap a part to squish it, confetti when your circuit works, a shake when something burns.
+  - 26 drawing styles, including a **3D style rendered in Blender**, **three photorealistic ones** (workbench mat, studio white, wooden desk) with detailed Uno, Nano, ESP32 and Raspberry Pi 5 boards, and a **Playful fidget** style: tap a part to squish it, confetti when your circuit works, a shake when something burns.
 - **Simulate:** real DC circuit solving.
   - It shows voltages and currents, LEDs glow, servos turn and motors spin.
   - Parts **burn** if wired wrong: an LED without a resistor, 5 V on a 3.3 V part, short circuits, too much current from a pin, and so on.
@@ -23,6 +23,25 @@ Free, in the browser, no installation, works on phones. English and العربي
 - **Install:** on the GitHub version, the browser offers *Install app*, and it then works offline.
 
 **Live site:** https://xxcs4.github.io/curcit-design/ (after GitHub Pages is turned on)
+
+## Ideas taken from professional tools
+I researched KiCad, Altium, EasyEDA, Fritzing, Proteus, LTspice, Falstad, Tinkercad and Wokwi, read what users say about them on Reddit and in forums, and added the best parts:
+
+| Feature | Inspired by |
+|---|---|
+| **Net highlight**: pick a wire and the whole connected net lights up | KiCad, Altium |
+| **Design check** before simulating: loose parts, unconnected GND/power pins, 5V tied to 3.3V | KiCad's ERC |
+| **Netlist export** (KiCad-style `.net`) and **keyboard shortcuts** (press `?`) | KiCad |
+| **3D view**: every part modelled and rendered in Blender | Altium, KiCad, EasyEDA 3D viewers |
+| **Scope**: tap a pin to plot its voltage over time | Falstad, LTspice, Tinkercad's serial plotter |
+| **Breadboard ↔ schematic** view switch (press `V`) | Fritzing |
+| Shop prices and total cost | EasyEDA + LCSC |
+| Browser simulation, starter code, share links | Tinkercad, Wokwi, circuito.io |
+
+The usual complaints about those tools are price (Altium costs thousands of dollars a year), installing software, and a steep learning curve. CircuitCraft avoids all three: it's free, runs in the browser, and is built for beginners.
+
+## The 3D parts
+`tools/render3d.py` builds every part as a 3D mesh in Blender (`pip install bpy`) and renders it from 4 angles with a tilted camera, real lighting and shadows. `tools/pack.py` turns the renders into the WebP files in `p3d/`. If you add a part, run both again.
 
 ## Put it online for free (GitHub Pages, about 5 minutes)
 1. Make a free account at github.com and create a new **public** repository, e.g. `circuitcraft`.

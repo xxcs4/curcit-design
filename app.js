@@ -41,15 +41,16 @@ ICON.code='<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>';
 /* ================= state ================= */
 window.st={parts:[],wires:[]};window.uidN=1;window.sel=null;window.pending=null;let ptrW=null,curWire='red',probe=null;
 window.view={tx:40,ty:40,s:1};const hist=[];
-window.snap=()=>{hist.push(JSON.stringify(st));if(hist.length>60)hist.shift()};
-function undo(){if(!hist.length)return;st=JSON.parse(hist.pop());sel=null;pending=null;uidN=nextUid();changed()}
+const fut=[];window.snap=()=>{hist.push(JSON.stringify(st));if(hist.length>60)hist.shift();fut.length=0};
+function redo(){if(!fut.length)return;hist.push(JSON.stringify(st));st=JSON.parse(fut.pop());sel=null;pending=null;uidN=nextUid();changed();toast(LANG=='ar'?'إعادة':'Redo')}
+function undo(){if(!hist.length)return;fut.push(JSON.stringify(st));st=JSON.parse(hist.pop());sel=null;pending=null;uidN=nextUid();changed()}
 const nextUid=()=>Math.max(1,...st.parts.map(p=>p.uid+1),...st.wires.map(w=>(+String(w.id).replace(/\D/g,'')||0)+1));
 function save(){try{localStorage.setItem('cc2_state',JSON.stringify({st,style:TH.id,lang:LANG,wire:curWire,route:ROUTE,env:SIM.env,ctl:SIM.ctl}))}catch(e){}}
 function toast(t,ms){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms||2200)}
 
 /* ================= rendering ================= */
 const svg=$('svg');
-let jigU=null,jigT=0;function render(){document.body.classList.toggle('fidget',!!TH.fidget);svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,view,sel,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null});hint();pill()}
+let jigU=null,jigT=0;function render(){document.body.classList.toggle('fidget',!!TH.fidget);const NH=netHi();svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,hiW:NH.w,hiK:NH.k,view,sel,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null});hint();pill()}
 let hintT=0,hintLast='';function hint(){const h=$('hint');const txt=SIM.on?t('hintSim'):pending?t('hintPend'):t('hintIdle');h.classList.toggle('act',!!pending&&!SIM.on);if(txt!==hintLast){hintLast=txt;h.textContent=txt;h.style.opacity='1';clearTimeout(hintT);if(!pending)hintT=setTimeout(()=>h.style.opacity='0',7000)}}
 function pill(){const p=$('simpill');p.style.display=SIM.on?'flex':'none';if(!SIM.on||!SIM.res)return;const ws=SIM.res.warn.filter(w=>w.lvl=='err'||w.lvl=='warn'),bad=Object.keys(SIM.dmg).length+SIM.res.warn.filter(w=>w.lvl=='err').length;
  p.className=bad?'bad':ws.length?'mid':'';$('simtxt').textContent=ws.length||bad?`${t('simulate')} · ${ws.length} ${t('problems').toLowerCase()}`:`${t('simulate')} · OK`}
@@ -58,10 +59,53 @@ function jiggle(uid){if(!TH.fidget)return;jigU=uid;clearTimeout(jigT);jigT=setTi
 function confetti(){const s=$('stage'),cols=['#f472b6','#a78bfa','#38bdf8','#facc15','#34d399','#fb923c'];for(let i=0;i<46;i++){const c=document.createElement('i');c.className='cf';c.style.left=(20+Math.random()*60)+'%';c.style.background=cols[i%cols.length];c.style.setProperty('--dx',(Math.random()*260-130)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');c.style.animationDelay=(Math.random()*.25)+'s';s.appendChild(c);setTimeout(()=>c.remove(),1900)}}
 function shake(){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
 let fidOk=null,fidDmg=0;function fidgetAfterSim(){if(!TH.fidget||!SIM.res)return;const nd=Object.keys(SIM.dmg).length,ok=nd==0&&!SIM.res.warn.some(w=>w.lvl=='err'||w.lvl=='warn');if(nd>fidDmg){shake();pop(140)}else if(ok&&fidOk===false||ok&&fidOk===null){confetti();pop(660);setTimeout(()=>pop(880),120)}fidOk=ok;fidDmg=nd}
+/* ---- pro-tool features: net highlight (KiCad/Altium), design check (ERC), scope (Falstad/LTspice), netlist ---- */
+function netHi(){const r={w:null,k:null};let key=null;
+ if(sel&&sel.w){const w=st.wires.find(x=>x.id==sel.w);if(w)key=w.a.p+':'+w.a.i}else if(probe)key=probe;
+ if(!key)return r;try{const N=netlist(st),kk=N.kinds[key]?key+'#V':key,n=N.nodeOf.get(kk);if(n==null)return r;
+  r.k=new Set(N.members[n].map(m=>m.replace(/#[VG]$/,'')));r.w=new Set(st.wires.filter(w=>{const a=w.a.p+':'+w.a.i;return N.nodeOf.get(N.kinds[a]?a+'#V':a)==n}).map(w=>w.id))}catch(e){}return r}
+const PWR=/^(VCC|VIN|VDD|5V|\+5V|3V3|3\.3V|V\+|\+|VBAT|BAT\+|DC\+|IN\+|VBUS)$/i,GNDN=/^(GND|V-|V−|−|-|BAT-|DC-|IN-)$/i;
+function checkDesign(){const out=[];if(!st.parts.length)return out;let N;try{N=netlist(st)}catch(e){return out}
+ const nm=p=>p.label||PD[p.type].en,ar=LANG=='ar';
+ for(const p of st.parts){const d=PD[p.type];if(!d||d.shape=='breadboard')continue;const keys=d.pins.map((_,i)=>p.uid+':'+i),wired=keys.filter(k=>N.wired.has(k));
+  if(!wired.length){out.push({lvl:'warn',uid:p.uid,txt:ar?`${nm(p)}: غير موصول بأي شيء.`:`${nm(p)} isn't connected to anything.`});continue}
+  if(BOARDS[p.type]||['usb5v','bench'].includes(p.type)||['battery','supply','panel'].includes(d.shape))continue;
+  const g=d.pins.map((q,i)=>[q,i]).filter(([q])=>GNDN.test(q.n)),v=d.pins.map((q,i)=>[q,i]).filter(([q])=>PWR.test(q.n));
+  if(g.length&&!g.some(([q,i])=>N.wired.has(p.uid+':'+i)))out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: طرف GND غير موصول — لن يعمل.`:`${nm(p)}: its GND pin isn't connected, so it can't work.`});
+  if(v.length&&!v.some(([q,i])=>N.wired.has(p.uid+':'+i)))out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: طرف التغذية (${v[0][0].n}) غير موصول.`:`${nm(p)}: its power pin (${v[0][0].n}) isn't connected.`})}
+ const seen=new Set();for(const w of st.wires){const a=w.a.p+':'+w.a.i,b=w.b.p+':'+w.b.i,k=[a,b].sort().join('|');if(a==b)continue;if(seen.has(k))out.push({lvl:'info',txt:ar?'يوجد سلكان بين نفس الطرفين.':'Two wires join the same two pins — one is enough.'});seen.add(k)}
+ N.members.forEach(m=>{const names=new Set();for(const k of m){const[u,i]=k.replace(/#[VG]$/,'').split(':').map(Number),p=st.parts.find(q=>q.uid==u);if(!p||!BOARDS[p.type])continue;const n=PD[p.type].pins[i].n;if(/^(5V|3V3|3\.3V)$/.test(n))names.add(n.replace('3.3V','3V3'))}
+  if(names.has('5V')&&names.has('3V3'))out.push({lvl:'err',txt:ar?'خط 5V موصول مباشرة بخط 3.3V — هذا قصر بين مصدرين.':'A 5V pin is wired straight to a 3.3V pin — that shorts two supplies together.'})});
+ return out}
+function checkHTML(){const L=checkDesign(),ar=LANG=='ar';const ic={err:'⛔',warn:'⚠️',info:'ℹ️'};
+ return`<div class="box"><h3>${ar?'فحص التصميم (مثل ERC في KiCad)':'Design check (like KiCad\'s ERC)'}</h3>${L.length?L.map(x=>`<div class="warn ${x.lvl}" ${x.uid!=null?`data-sel="${x.uid}" style="cursor:pointer"`:''}>${ic[x.lvl]} ${esc(x.txt)}</div>`).join(''):`<p class="muted">✓ ${ar?'لا توجد مشاكل في التوصيل.':'No wiring problems found.'}</p>`}</div>`}
+const scope={key:null,pts:[],tm:0};
+function scopeTick(){if(!SIM.on||!probe){scope.key=null;return}if(scope.key!=probe){scope.key=probe;scope.pts=[]}const v=pinVolt(probe);scope.pts.push(v==null?NaN:v);if(scope.pts.length>160)scope.pts.shift();drawScope()}
+function drawScope(){const c=$('scopeC');if(!c)return;const dpr=window.devicePixelRatio||1,W=c.clientWidth,H=120;if(c.width!=W*dpr){c.width=W*dpr;c.height=H*dpr}const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle='#07140c';g.fillRect(0,0,W,H);g.strokeStyle='rgba(60,255,140,.15)';g.lineWidth=1;for(let x=0;x<W;x+=W/10){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=H/4){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const P=scope.pts.filter(v=>!isNaN(v));const top=Math.max(5.5,...P,0)*1.05,bot=Math.min(0,...P);const Y=v=>H-6-(v-bot)/(top-bot)*(H-12);
+ g.strokeStyle='#3cff8c';g.lineWidth=2;g.beginPath();scope.pts.forEach((v,i)=>{const x=W-(scope.pts.length-1-i)*(W/159);if(isNaN(v))return;i?g.lineTo(x,Y(v)):g.moveTo(x,Y(v))});g.stroke();
+ g.fillStyle='#b6ffd2';g.font='11px system-ui';g.fillText(top.toFixed(1)+' V',4,12);g.fillText('0 V',4,H-4);const last=scope.pts[scope.pts.length-1];const lab=$('scopeV');if(lab)lab.textContent=last==null||isNaN(last)?'—':last.toFixed(2)+' V'}
+setInterval(scopeTick,200);
+function scopeHTML(){const ar=LANG=='ar';if(!probe)return`<div class="box"><h3>${ar?'راسم الإشارة':'Scope'}</h3><p class="muted">${ar?'اضغط على أي طرف لترى جهده عبر الزمن (مثل Falstad و LTspice).':'Tap any pin to watch its voltage over time, like the scope in Falstad or LTspice. Press buttons or move sliders and watch it change.'}</p></div>`;
+ const[u,i]=probe.split(':').map(Number),p=st.parts.find(q=>q.uid==u);return`<div class="box"><h3>${ar?'راسم الإشارة':'Scope'} · ${esc(p?(p.label||PD[p.type].en)+' — '+PD[p.type].pins[i].n:'')} <b id="scopeV" style="float:right;color:#3cff8c"></b></h3><canvas id="scopeC" style="width:100%;height:120px;border-radius:8px;display:block"></canvas></div>`}
+function netlistText(){const N=netlist(st),lines=['(export (version "E") (design (source "CircuitCraft") (tool "CircuitCraft"))','  (nets'];let code=0;
+ N.members.forEach(m=>{const real=m.filter(k=>{const[u]=k.split(':').map(Number),p=st.parts.find(q=>q.uid==u);return p&&PD[p.type].shape!='breadboard'});if(real.length<2)return;code++;
+  const pins=real.map(k=>{const sfx=k.endsWith('#G')?' (GND)':k.endsWith('#V')?' (V+)':'';const[u,i]=k.replace(/#[VG]$/,'').split(':').map(Number),p=st.parts.find(q=>q.uid==u);return{ref:(p.label||PD[p.type].en),pin:PD[p.type].pins[i].n+sfx}});
+  const nm=(pins.find(x=>/^GND/.test(x.pin))&&'GND')||(pins.find(x=>/^(5V|3V3|VIN|VCC)$/.test(x.pin))||{}).pin||'Net-'+code;
+  lines.push(`    (net (code "${code}") (name "${nm}")`);pins.forEach(x=>lines.push(`      (node (ref "${x.ref.replace(/"/g,"'")}") (pin "${x.pin.replace(/"/g,"'")}"))`));lines.push('    )')});
+ lines.push('  )',')');return lines.join('\n')}
+let lastStyle=null;function toggleSchem(){if(TH.id=='schem'){setStyle(lastStyle||'photo')}else{lastStyle=TH.id;setStyle('schem')}toast(TH.id=='schem'?(LANG=='ar'?'عرض المخطط':'Schematic view'):(LANG=='ar'?'العرض الواقعي':'Breadboard view'))}
+function openHelp(){const ar=LANG=='ar';const K=[['Space',ar?'تشغيل/إيقاف المحاكاة':'Start / stop simulation'],['R',ar?'تدوير القطعة':'Rotate part'],['Del',ar?'حذف':'Delete'],['Ctrl+D',ar?'نسخ القطعة':'Duplicate part'],['Ctrl+Z',ar?'تراجع':'Undo'],['Ctrl+Y / Ctrl+Shift+Z',ar?'إعادة':'Redo'],['← ↑ → ↓',ar?'تحريك القطعة (Shift = أسرع)':'Nudge part (Shift = bigger steps)'],['/',ar?'البحث عن قطعة':'Search parts'],['F',ar?'ملاءمة الشاشة':'Fit to screen'],['V',ar?'التبديل بين المخطط والعرض الواقعي':'Switch schematic ↔ breadboard view'],['E',ar?'فحص التصميم':'Design check'],['+ / −','Zoom'],['Esc',ar?'إلغاء':'Cancel']];
+ const F=[['KiCad · Altium',ar?'إبراز الشبكة: اختر سلكًا فتضيء كل الأسلاك والأطراف المتصلة به.':'Net highlight — pick a wire and every wire and pin on the same net lights up.'],['KiCad (ERC)',ar?'فحص التصميم قبل المحاكاة: أطراف GND/التغذية غير الموصولة، قطع معزولة، قصر 5V مع 3.3V.':'Design check before you simulate: unconnected GND/power pins, loose parts, 5V tied to 3.3V.'],['KiCad',ar?'تصدير قائمة الشبكات (Netlist) واختصارات لوحة المفاتيح.':'Netlist export and keyboard shortcuts.'],['Altium · KiCad · EasyEDA',ar?'عرض ثلاثي الأبعاد للقطع (مُصيَّر في Blender).':'3D view of your parts (rendered in Blender).'],['Falstad · LTspice · Tinkercad',ar?'راسم إشارة يعرض جهد أي طرف مع الزمن، وتدفق تيار متحرك.':'A scope that plots any pin\'s voltage over time, plus animated current flow.'],['Fritzing',ar?'عرض لوح التجارب وعرض المخطط لنفس الدائرة (زر V).':'Breadboard view and schematic view of the same circuit (press V).'],['EasyEDA',ar?'أسعار القطع من المتاجر وإجمالي التكلفة.':'Part prices from real shops with a total cost.'],['Tinkercad · Wokwi · circuito.io',ar?'محاكاة في المتصفح، كود جاهز، روابط مشاركة.':'Browser simulation, starter code, share links.']];
+ const X=[ar?'مجاني بالكامل — Altium يكلّف آلاف الدولارات سنويًا.':'Free — Altium costs thousands of dollars a year.',ar?'بدون تثبيت — يعمل على الهاتف.':'No install — works on a phone.',ar?'سهل للمبتدئين — المستخدمون يشتكون من صعوبة KiCad وAltium.':'Beginner-friendly — users often complain KiCad and Altium are hard to learn.',ar?'يحذّرك قبل أن تحرق القطعة.':'Warns you before you burn a part.'];
+ $('hbody').innerHTML=`<h4>${ar?'اختصارات لوحة المفاتيح':'Keyboard shortcuts'}</h4><table class="tbl">${K.map(([k,v])=>`<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`).join('')}</table>
+ <h4>${ar?'أفضل ما في البرامج الاحترافية — موجود هنا':'Best ideas from pro tools — built in'}</h4><table class="tbl">${F.map(([k,v])=>`<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table>
+ <h4>${ar?'وما تجنّبناه من عيوبها':'…without their usual complaints'}</h4><ul>${X.map(x=>`<li>${x}</li>`).join('')}</ul>`;$('hmodal').classList.add('on')}
 let simQ=0;function resim(){if(!SIM.on)return;cancelAnimationFrame(simQ);simQ=requestAnimationFrame(()=>{try{runSim(st)}catch(e){console.error(e)}render();fidgetAfterSim();renderSim();renderInsp();tabDots()})}
 function changed(){render();renderInsp();renderBom();renderConn();save();if(SIM.on)resim();if($('p-code').classList.contains('on'))renderCode(true)}
-function s2w(cx,cy){const r=svg.getBoundingClientRect();return{x:(cx-r.left-view.tx)/view.s,y:(cy-r.top-view.ty)/view.s}}
-function fit(){const r=svg.getBoundingClientRect();if(r.width<20)return;const b=sceneBounds(st);b.y-=30;b.h+=30;const s=Math.min(r.width/b.w,r.height/b.h,1.6);view={s,tx:(r.width-b.w*s)/2-b.x*s,ty:(r.height-b.h*s)/2-b.y*s};render()}
+function s2w(cx,cy){const r=svg.getBoundingClientRect(),y=(cy-r.top-view.ty)/view.s;return{x:(cx-r.left-view.tx)/view.s,y:D3ON?y/D3.c:y}}
+function fit(){const r=svg.getBoundingClientRect();if(r.width<20)return;D3ON=!!(TH.d3&&P3D);const c=D3ON?D3.c:1,b=sceneBounds(st);b.y-=30;b.h+=30;const s=Math.min(r.width/b.w,r.height/(b.h*c),1.6);view={s,tx:(r.width-b.w*s)/2-b.x*s,ty:(r.height-b.h*c*s)/2-b.y*c*s};render()}
 function zoomAt(f,cx,cy){const r=svg.getBoundingClientRect();if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2}const w=s2w(cx,cy);view.s=Math.max(.12,Math.min(5,view.s*f));view.tx=cx-r.left-w.x*view.s;view.ty=cy-r.top-w.y*view.s;render()}
 
 window.addPart=(type,x,y,label,rot)=>{const d=PD[type];if(x==null){const r=svg.getBoundingClientRect(),c=s2w(r.left+r.width/2,r.top+r.height/2);x=Math.round((c.x-d.w/2+(Math.random()*60-30))/10)*10;y=Math.round((c.y-d.h/2+(Math.random()*60-30))/10)*10}
@@ -78,7 +122,7 @@ svg.addEventListener('pointerdown',e=>{
  if(ptrs.size==2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};drag=null;pan=null;return}
  const tg=e.target,pinEl=tg.closest&&tg.closest('[data-pin]'),wEl=tg.closest&&tg.closest('[data-wire]'),pEl=tg.closest&&tg.closest('[data-part]');
  if(pinEl){const key=pinEl.dataset.pin,[pu,pi]=key.split(':').map(Number);
-  if(SIM.on){probe=probe===key?null:key;sel={p:pu};render();renderInsp();return}
+  if(SIM.on){probe=probe===key?null:key;sel={p:pu};render();renderInsp();renderSim();return}
   if(!pending){pending={p:pu,i:pi};ptrW=s2w(e.clientX,e.clientY);sel={p:pu};render();renderInsp();return}
   if(pending.p==pu&&pending.i==pi){pending=null;render();return}
   snap();const w=addWire(pending,{p:pu,i:pi});pending=null;sel={w:w.id};changed();return}
@@ -99,7 +143,23 @@ const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
  drag=null;pan=null};
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
-document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key=='Delete'||e.key=='Backspace'){delSel();e.preventDefault()}else if(e.key=='r'||e.key=='R')rotSel();else if((e.ctrlKey||e.metaKey)&&e.key=='z'){undo();e.preventDefault()}else if(e.key=='Escape'){pending=null;sel=null;probe=null;closeMenu();render();renderInsp()}});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const C=e.ctrlKey||e.metaKey,k=e.key;
+ if(document.querySelector('#hmodal.on')&&k=='Escape'){$('hmodal').classList.remove('on');return}
+ if(k=='Delete'||k=='Backspace'){delSel();e.preventDefault()}
+ else if(C&&(k=='y'||(e.shiftKey&&(k=='z'||k=='Z')))){redo();e.preventDefault()}
+ else if(C&&k=='z'){undo();e.preventDefault()}
+ else if(C&&(k=='d'||k=='D')){dupSel();e.preventDefault()}
+ else if(C)return;
+ else if(k=='r'||k=='R')rotSel();
+ else if(k==' '){setMode(!SIM.on);e.preventDefault()}
+ else if(k=='/'){openTab('lib',1);setTimeout(()=>{const q=$('q');q&&q.focus()},50);e.preventDefault()}
+ else if(k=='f'||k=='F')fit();
+ else if(k=='v'||k=='V')toggleSchem();
+ else if(k=='e'||k=='E'){openTab('sim',1)}
+ else if(k=='?'||k=='h'||k=='H')openHelp();
+ else if(k=='+'||k=='=')zoomAt(1.25);else if(k=='-')zoomAt(0.8);
+ else if(k.startsWith('Arrow')&&sel&&sel.p!=null&&!SIM.on){const p=st.parts.find(q=>q.uid==sel.p);if(p){snap();const s=e.shiftKey?20:5;if(k=='ArrowLeft')p.x-=s;if(k=='ArrowRight')p.x+=s;if(k=='ArrowUp')p.y-=s;if(k=='ArrowDown')p.y+=s;changed()}e.preventDefault()}
+ else if(k=='Escape'){pending=null;sel=null;probe=null;closeMenu();render();renderInsp()}});
 
 /* ================= tabs & sheet ================= */
 const side=$('side');
@@ -121,7 +181,7 @@ $('simpill').onclick=()=>{openTab('sim');if(mobile())sheet('half')};
 
 /* ================= library pane ================= */
 let curCat='all',query='';
-function partPreview(d,th,cls,p){const pad=14,vb={x:-pad,y:-pad,w:d.w+pad*2,h:d.h+pad*2},id='pv'+d.id+(cls||'');return`<svg class="${cls||''}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${defs(th,id)}${rect(vb.x,vb.y,vb.w,vb.h,0,th.bg2?`url(#${id}bg)`:th.bg,'none',0)}<g ${th.filter?`filter="url(#${id}f)"`:''}>${drawPart(d,th,p)}${pinMarks(d,th)}</g></svg>`}
+function partPreview(d,th,cls,p){if(th.d3&&P3D&&P3D[d.id]){const b=P3D[d.id].r[0];return`<svg class="${cls||''}" viewBox="${b[0]} ${b[1]} ${b[2]} ${b[3]}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><image href="p3d/${d.id}_0.webp" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/></svg>`}const pad=14,vb={x:-pad,y:-pad,w:d.w+pad*2,h:d.h+pad*2},id='pv'+d.id+(cls||'');return`<svg class="${cls||''}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${defs(th,id)}${rect(vb.x,vb.y,vb.w,vb.h,0,th.bg2?`url(#${id}bg)`:th.bg,'none',0)}<g ${th.filter?`filter="url(#${id}f)"`:''}>${drawPart(d,th,p)}${pinMarks(d,th)}</g></svg>`}
 function renderLib(){const el=$('p-lib'),q=query.toLowerCase();
  let h=`<input class="search" id="q" placeholder="${t('search')}" value="${esc(query)}"><div class="chips"><button class="chip ${curCat=='all'?'on':''}" data-cat="all">${t('all')}</button>${Object.keys(CATS).map(c=>`<button class="chip ${curCat==c?'on':''}" data-cat="${c}">${catName(c)}</button>`).join('')}</div>`;
  for(const c of ['custom',...Object.keys(CATS).filter(x=>x!='custom')]){if(curCat!='all'&&curCat!=c)continue;const list=PARTS.filter(p=>p.cat==c&&(!q||(p.en+' '+p.ar+' '+p.id).toLowerCase().includes(q)));if(!list.length)continue;
@@ -174,8 +234,9 @@ const ENVK=[['temp',-10,60,1,'°C',['sht3x','dht11','dht22','bme280','ds18b20']]
 function ctlLabel(k){const[u,i]=k.split(':').map(Number);const p=st.parts.find(q=>q.uid==u);if(!p)return k;const r=SIM.res,n=r&&r.net.nodeOf.get(k);const others=n==null?[]:r.net.members[n].filter(x=>x!=k).map(x=>{const[u2,i2]=x.split('#')[0].split(':').map(Number);const q=st.parts.find(z=>z.uid==u2);return q?`${q.label} ${PD[q.type].pins[i2].n}`:''}).filter(Boolean);
  return`<b>${esc(p.label)} · ${esc(PD[p.type].pins[i].n)}</b>${others.length?` <small>→ ${esc(others.slice(0,2).join(', '))}</small>`:''}`}
 function pwmKind(k){const r=SIM.res;const n=r&&r.net.nodeOf.get(k);if(n==null)return'';for(const x of r.net.members[n]){const[u]=x.split(':').map(Number);const q=st.parts.find(z=>z.uid==u);if(!q)continue;if(SERVO[q.type])return'servo';if(q.type=='esc45')return'esc';if(q.type=='bldcesc')return'bldc'}return''}
-function renderSim(){const el=$('p-sim');if(!el.classList.contains('on')&&!mobile())return;
- if(!SIM.on){el.innerHTML=`<div class="box"><h3>${t('simulate')}</h3><p class="muted">${LANG=='ar'?'شغّل المحاكاة لترى الجهد والتيار الحقيقيين، والقطع التي تعمل أو تحترق.':'Run the simulation to see real voltages and currents, which parts work, and which would burn.'}</p><button class="btn go" id="sRun">▶ ${t('simulate')}</button></div>`;$('sRun').onclick=()=>setMode(true);return}
+function renderSim(){renderSim0();const el=$('p-sim');if(SIM.on&&el.innerHTML){el.insertAdjacentHTML('beforeend',scopeHTML());drawScope()}}
+function renderSim0(){const el=$('p-sim');if(!el.classList.contains('on')&&!mobile())return;
+ if(!SIM.on){el.innerHTML=`<div class="box"><h3>${t('simulate')}</h3><p class="muted">${LANG=='ar'?'شغّل المحاكاة لترى الجهد والتيار الحقيقيين، والقطع التي تعمل أو تحترق.':'Run the simulation to see real voltages and currents, which parts work, and which would burn.'}</p><button class="btn go" id="sRun">▶ ${t('simulate')}</button></div>`;el.insertAdjacentHTML('beforeend',checkHTML());el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel={p:+b.dataset.sel};render();renderInsp();openTab('insp',1)});$('sRun').onclick=()=>setMode(true);return}
  const r=SIM.res;if(!r){el.innerHTML='';return}
  const errs=r.warn.filter(w=>w.lvl=='err'),wns=r.warn.filter(w=>w.lvl=='warn'),infos=r.warn.filter(w=>w.lvl=='info');
  const pn=u=>{const p=st.parts.find(q=>q.uid==u);return p?p.label:''};
@@ -277,24 +338,25 @@ function renderConn(){const el=$('p-conn'),rows=connSteps();if(!rows.length){el.
 /* ================= menu ================= */
 const menu=$('menu');function closeMenu(){menu.classList.remove('on')}
 function renderMenu(){menu.innerHTML=`<button data-a="exs">📚 ${t('menuExamples')}</button><button data-a="share">🔗 ${t('menuShare')}</button><button data-a="ex">📂 ${t('menuExample')}</button><button data-a="new">＋ ${t('menuNew')}</button><hr>
- <button data-a="svg">🖼 ${t('menuSvg')}</button><button data-a="png">🖼 ${t('menuPng')}</button><button data-a="save">💾 ${t('menuSave')}</button><button data-a="open">📁 ${t('menuOpen')}</button><hr>
+ <button data-a="help">⌨ ${LANG=='ar'?'الاختصارات وميزات احترافية':'Shortcuts & pro features'}</button><button data-a="net">🔌 ${LANG=='ar'?'تصدير قائمة الشبكات (KiCad)':'Export netlist (KiCad style)'}</button><button data-a="redo">↷ ${LANG=='ar'?'إعادة':'Redo'}</button><hr><button data-a="svg">🖼 ${t('menuSvg')}</button><button data-a="png">🖼 ${t('menuPng')}</button><button data-a="save">💾 ${t('menuSave')}</button><button data-a="open">📁 ${t('menuOpen')}</button><hr>
  <label>${t('wireShape')}</label><select class="txt" id="mRoute">${[['','rDef'],['curve','rCurve'],['ortho','rOrtho'],['straight','rStraight']].map(([v,k])=>`<option value="${v}" ${v==ROUTE?'selected':''}>${t(k)}</option>`).join('')}</select>
  <hr><button data-a="lang">🌐 ${t('menuLang')}</button>`;
  $('mRoute').onchange=e=>{ROUTE=e.target.value;render();save()}}
 $('bMenu').onclick=e=>{e.stopPropagation();if(menu.classList.contains('on'))return closeMenu();renderMenu();menu.classList.add('on')};
 document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target.closest('#bMenu')==null)closeMenu()});
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;closeMenu();
- if(a=='ex')loadCPSAR();if(a=='exs')openExamples();if(a=='share')shareLink();if(a=='new'){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg={};changed()}
- if(a=='svg')dl('circuit-'+TH.id+'.svg',exportSVGString(),'image/svg+xml');if(a=='png')exportPNG();
+ if(a=='help')openHelp();if(a=='redo')redo();if(a=='net')dl('circuit.net',netlistText(),'text/plain');if(a=='ex')loadCPSAR();if(a=='exs')openExamples();if(a=='share')shareLink();if(a=='new'){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg={};changed()}
+ if(a=='svg')inlineSprites().then(()=>dl('circuit-'+TH.id+'.svg',exportSVGString(),'image/svg+xml'));if(a=='png')exportPNG();
  if(a=='save')dl('circuit.json',JSON.stringify({app:'CircuitCraft',v:3,style:TH.id,st,custom:PARTS.filter(d=>d.custom&&st.parts.some(p=>p.type==d.id))},null,1),'application/json');if(a=='open')$('file').click();
  if(a=='lang'){LANG=LANG=='ar'?'en':'ar';applyLang();save()}});
 let DLS=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DLS=d}).catch(()=>{})}catch(e){}
 async function dl(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type});if(DLS){try{await DLS.save({filename:name,data:b})}catch(e){}return}
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function exportSVGString(){const vb=sceneBounds(st);vb.y-=24;vb.h+=24;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}">${scene(st,TH,{pid:'x',vb,sim:SIM.on?SIM.res:null})}</svg>`}
-function exportPNG(){const vb=sceneBounds(st),k=2,img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=vb.w*k;c.height=(vb.h+24)*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>dl('circuit-'+TH.id+'.png',b),'image/png')};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(exportSVGString())}
+async function inlineSprites(){if(!(TH.d3&&P3D))return;window.SPRITE_DATA=window.SPRITE_DATA||{};const need=new Set(st.parts.map(p=>{const r=(((p.rot||0)%360)+360)%360;return p.type+'_'+([0,90,180,270].includes(r)?r:0)}));for(const k of need){if(SPRITE_DATA[k]||!P3D[k.split('_')[0]])continue;try{const b=await (await fetch('p3d/'+k+'.webp')).blob();SPRITE_DATA[k]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(e){}}}
+async function exportPNG(){await inlineSprites();const vb=sceneBounds(st),k=2,img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=vb.w*k;c.height=(vb.h+24)*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>dl('circuit-'+TH.id+'.png',b),'image/png')};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(exportSVGString())}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{try{const j=JSON.parse(s);(j.custom||[]).forEach(d=>{registerCustom(d)});saveCustom();snap();st=j.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();if(j.style)setStyle(j.style);sel=null;SIM.dmg={};changed();fit()}catch(err){toast('Invalid file')}});e.target.value=''};
-$('bUndo').onclick=undo;$('zIn').onclick=()=>zoomAt(1.25);$('zOut').onclick=()=>zoomAt(0.8);$('zFit').onclick=fit;
+$('bUndo').onclick=undo;$('hClose').onclick=()=>$('hmodal').classList.remove('on');$('hmodal').onclick=e=>{if(e.target.id=='hmodal')e.currentTarget.classList.remove('on')};$('zIn').onclick=()=>zoomAt(1.25);$('zOut').onclick=()=>zoomAt(0.8);$('zFit').onclick=fit;
 function syncWire(){$('wsw').style.background=WC[curWire];$('wname').textContent=wName(curWire)}
 $('wdot').onclick=()=>{const i=WIRES.findIndex(w=>w[0]==curWire);curWire=WIRES[(i+1)%WIRES.length][0];syncWire();save();if(sel&&sel.w){const w=st.wires.find(x=>x.id==sel.w);if(w){snap();w.c=curWire;changed()}}};
 
@@ -362,6 +424,8 @@ try{(JSON.parse(localStorage.getItem('cc2_custom')||'[]')).forEach(d=>registerCu
 let saved=null;try{saved=JSON.parse(localStorage.getItem('cc2_state')||'null')}catch(e){}
 if(saved&&saved.st&&saved.st.parts){st=saved.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();LANG=saved.lang||'en';curWire=saved.wire||'red';ROUTE=saved.route||'';TH=STYLES.find(s=>s.id==saved.style)||STYLES[0];if(saved.env)Object.assign(SIM.env,saved.env);if(saved.ctl)SIM.ctl=saved.ctl}
 $('stage').style.background=TH.bg;if(mobile())side.classList.add('min');applyLang();
+Object.assign(window,{netHi,checkDesign,netlistText,scopeState:scope,setProbe:k=>{probe=k;render();renderSim()},addPart,addWire,changed,resim,renderSim,render});
+fetch('p3d/meta.json').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;P3D=j;if(TH.d3){fit();renderLib()}}).catch(()=>{});
 if(!st.parts.length){loadCPSAR();hist.length=0}else{changed();setTimeout(fit,30)}
 window.addEventListener('resize',()=>render());
 window.CC={openPhoto,openExamples,loadBreadboardBlink,genCode:()=>genCode(st),registerCustom,setMode,loadCPSAR,runSim:()=>runSim(st),design,openTab,setStyle,fit,sheet};
