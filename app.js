@@ -1,7 +1,7 @@
 "use strict";
 {
 /* ================= extra UI text ================= */
-Object.assign(T.en,{design:'Design',simulate:'Simulate',assistant:'Assistant',addPart:'Add part',details:'Details',simTab:'Simulate',aiTab:'Assistant',
+Object.assign(T.en,{make:'Make',makeTab:'Make',design:'Design',simulate:'Simulate',assistant:'Assistant',addPart:'Add part',details:'Details',simTab:'Simulate',aiTab:'Assistant',
  hintIdle:'Tap “Add part”, drag parts to move them, then tap a pin and another pin to wire them',hintSim:'Simulating — tap a pin to measure it, tap a button to press it',
  menuExample:'Load CPSAR example',menuNew:'New blank circuit',menuSvg:'Export picture (SVG)',menuPng:'Export picture (PNG)',menuSave:'Save circuit file',menuOpen:'Open circuit file',menuLang:'العربية',wireShape:'Wire shape',wireColor:'Wire colour',
  run:'Running',stopped:'Stopped',reset:'Repair burnt parts',showV:'Show voltages on wires',problems:'Problems',noProblems:'No problems found — everything is within its ratings.',
@@ -17,7 +17,7 @@ Object.assign(T.en,{design:'Design',simulate:'Simulate',assistant:'Assistant',ad
  askPh:'Question about your circuit (optional)',sketch:'Starter code',notes:'Notes',aiErr:'The assistant could not answer',denied:'Claude access was declined for this page, so the built-in designer is used.',rate:'Too many requests — wait a minute and try again.',offlineBtn:'Use built-in designer',
  ex1:'Smart plant watering with ESP32',ex2:'Obstacle-avoiding robot car with Arduino',ex3:'Weather station with OLED',ex4:'Motion alarm with buzzer and LED',ex5:'Servo door lock with button',
  loaded:'CPSAR circuit loaded',priceNote2:'Prices in Omani rials (OMR). Without ≈: Oasis Tech Oman listing (Dec 2026). ≈ = estimate.',from:'From',to:'To'});
-Object.assign(T.ar,{design:'تصميم',simulate:'محاكاة',assistant:'المساعد',addPart:'إضافة قطعة',details:'التفاصيل',simTab:'المحاكاة',aiTab:'المساعد',
+Object.assign(T.ar,{make:'تصنيع',makeTab:'تصنيع',design:'تصميم',simulate:'محاكاة',assistant:'المساعد',addPart:'إضافة قطعة',details:'التفاصيل',simTab:'المحاكاة',aiTab:'المساعد',
  hintIdle:'اضغط "إضافة قطعة"، اسحب القطع لتحريكها، ثم اضغط طرفاً وطرفاً آخر للتوصيل',hintSim:'المحاكاة تعمل — اضغط طرفاً لقياسه، واضغط الزر لتشغيله',
  menuExample:'تحميل مثال CPSAR',menuNew:'دائرة جديدة فارغة',menuSvg:'تصدير صورة (SVG)',menuPng:'تصدير صورة (PNG)',menuSave:'حفظ ملف الدائرة',menuOpen:'فتح ملف دائرة',menuLang:'English',wireShape:'شكل الأسلاك',wireColor:'لون السلك',
  run:'تعمل',stopped:'متوقفة',reset:'إصلاح القطع المحترقة',showV:'إظهار الجهد على الأسلاك',problems:'المشاكل',noProblems:'لا توجد مشاكل — كل القطع ضمن حدودها.',
@@ -34,8 +34,8 @@ Object.assign(T.ar,{design:'تصميم',simulate:'محاكاة',assistant:'ال�
  ex1:'ري ذكي للنباتات بـ ESP32',ex2:'سيارة روبوت تتجنب العوائق بأردوينو',ex3:'محطة طقس مع شاشة OLED',ex4:'إنذار حركة مع جرس وLED',ex5:'قفل باب بسيرفو وزر',
  loaded:'تم تحميل دائرة CPSAR',priceNote2:'الأسعار بالريال العماني. بدون ≈: من متجر Oasis Tech Oman (ديسمبر 2026). ≈ = تقديري.',from:'من',to:'إلى'});
 const $=id=>document.getElementById(id);
-const ICON={lib:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',insp:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',sim:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',ai:'<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/>',bom:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',conn:'<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/>'};
-const TABS=[['lib','library'],['insp','details'],['sim','simTab'],['code','codeTab'],['ai','aiTab'],['bom','bom'],['conn','connections']];
+const ICON={make:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><circle cx="16" cy="15" r="1.5"/><path d="M9.5 9H13l1.5 6H16M8 10.5V15h4"/>',lib:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',insp:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',sim:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',ai:'<path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/>',bom:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',conn:'<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/>'};
+const TABS=[['lib','library'],['insp','details'],['sim','simTab'],['make','makeTab'],['code','codeTab'],['ai','aiTab'],['bom','bom'],['conn','connections']];
 ICON.code='<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>';
 
 /* ================= state ================= */
@@ -50,7 +50,7 @@ function toast(t,ms){const e=$('toast');e.textContent=t;e.style.display='block';
 
 /* ================= rendering ================= */
 const svg=$('svg');
-let jigU=null,jigT=0;function render(){document.body.classList.toggle('fidget',!!TH.fidget);const NH=netHi();svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,hiW:NH.w,hiK:NH.k,view,sel,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null});hint();pill()}
+let jigU=null,jigT=0;function render(){if(PCB.on){D3ON=false;if(!PCB.res)PCB.res=syncPCB(st);if(PCB.showPaths&&PCB.cfg.method=='cnc'&&!PCB.res.paths)try{gcodeIsolation(PCB.res)}catch(e){}svg.innerHTML=pcbScene(PCB.res,{view});hint();pill();return}document.body.classList.toggle('fidget',!!TH.fidget);const NH=netHi();svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,hiW:NH.w,hiK:NH.k,view,sel,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null});hint();pill()}
 let hintT=0,hintLast='';function hint(){const h=$('hint');const txt=SIM.on?t('hintSim'):pending?t('hintPend'):t('hintIdle');h.classList.toggle('act',!!pending&&!SIM.on);if(txt!==hintLast){hintLast=txt;h.textContent=txt;h.style.opacity='1';clearTimeout(hintT);if(!pending)hintT=setTimeout(()=>h.style.opacity='0',7000)}}
 function pill(){const p=$('simpill');p.style.display=SIM.on?'flex':'none';if(!SIM.on||!SIM.res)return;const ws=SIM.res.warn.filter(w=>w.lvl=='err'||w.lvl=='warn'),bad=Object.keys(SIM.dmg).length+SIM.res.warn.filter(w=>w.lvl=='err').length;
  p.className=bad?'bad':ws.length?'mid':'';$('simtxt').textContent=ws.length||bad?`${t('simulate')} · ${ws.length} ${t('problems').toLowerCase()}`:`${t('simulate')} · OK`}
@@ -102,17 +102,57 @@ function openHelp(){const ar=LANG=='ar';const K=[['Space',ar?'تشغيل/إيق�
  $('hbody').innerHTML=`<h4>${ar?'اختصارات لوحة المفاتيح':'Keyboard shortcuts'}</h4><table class="tbl">${K.map(([k,v])=>`<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`).join('')}</table>
  <h4>${ar?'أفضل ما في البرامج الاحترافية — موجود هنا':'Best ideas from pro tools — built in'}</h4><table class="tbl">${F.map(([k,v])=>`<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table>
  <h4>${ar?'وما تجنّبناه من عيوبها':'…without their usual complaints'}</h4><ul>${X.map(x=>`<li>${x}</li>`).join('')}</ul>`;$('hmodal').classList.add('on')}
+/* ---- Make (PCB / CNC) panel ---- */
+try{Object.assign(PCB.cfg,JSON.parse(localStorage.getItem('cc2_pcb')||'{}'))}catch(e){}
+function savePcbCfg(){try{localStorage.setItem('cc2_pcb',JSON.stringify(PCB.cfg))}catch(e){}}
+function renderMake(){const el=$('p-make');if(!el)return;const ar=LANG=='ar',C=PCB.cfg;
+ if(!PCB.on){el.innerHTML=`<div class="box"><h3>${ar?'صنّع لوحتك':'Make your board'}</h3><p class="muted">${ar?'حوّل تصميمك تلقائيًا إلى لوحة دوائر مطبوعة (PCB): ملفات G-code لآلة CNC، أو ملفات Gerber لمصنع مثل JLCPCB، أو طباعة للحفر بالحبر.':'Turn your design into a real printed circuit board automatically: G-code for a CNC mill, Gerber files for a factory like JLCPCB, or a print for toner-transfer etching.'}</p><button class="btn go" id="mkGo">🏭 ${ar?'انقل التصميم إلى اللوحة':'Transfer design to a board'}</button></div>`;$('mkGo').onclick=setMake;return}
+ const R=PCB.res;if(!R)return;const {W,H}=boardMM(R),routed=R.nets-new Set(R.air.map(a=>a.n)).size;
+ const M=[['cnc',ar?'آلة CNC (وجه واحد)':'CNC mill (single-sided)'],['fab',ar?'مصنع PCB (طبقتان)':'PCB factory (2 layers)'],['toner',ar?'حفر بالحبر (وجه واحد)':'Toner transfer etch']];
+ const sf=PCB.selFp!=null&&R.fps.find(f=>f.uid==PCB.selFp);
+ const num=(k,l,u,st,mn,mx)=>`<label class="mk"><span>${l}</span><input type="number" data-k="${k}" value="${C[k]}" step="${st}" min="${mn}" max="${mx}"><i>${u}</i></label>`;
+ el.innerHTML=`<div class="box"><h3>${ar?'اللوحة':'Board'} · ${W.toFixed(1)} × ${H.toFixed(1)} mm</h3>
+ <div class="mkstat"><b>${R.fps.length}</b> ${ar?'قطعة':'parts'} · <b>${routed}/${R.nets}</b> ${ar?'شبكة موصّلة':'nets routed'}${R.vias.length?` · <b>${R.vias.length}</b> vias`:''}</div>
+ ${R.air.length?`<div class="warn warn">🟨 ${ar?`${R.air.length} وصلة لم تجد مسارًا — ستحتاج سلك قفز (J) أو جرّب طبقتين أو حرّك القطع.`:`${R.air.length} connection${R.air.length>1?'s':''} couldn't be routed — solder a jumper wire (yellow J), switch to 2 layers, or move parts apart.`}</div>`:`<div class="warn info">✅ ${ar?'تم توصيل كل المسارات.':'Every connection is routed.'}</div>`}
+ ${R.offboard.length?`<p class="muted" style="margin:8px 0 0">${ar?'تتصل بموصلات على اللوحة:':'Connect with headers on the board:'} ${R.offboard.map(esc).join(' · ')}</p>`:''}
+ <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn" id="mkPlace">↻ ${ar?'مثل التصميم':'Like my design'}</button><button class="btn" id="mkPack">▦ ${ar?'ترتيب مضغوط':'Pack tight'}</button><button class="btn" id="mkRot" ${sf?'':'disabled'}>⟳ ${ar?'تدوير':'Rotate'} ${sf?esc(sf.ref):''}</button><button class="btn" id="mkFit">⤢ ${ar?'ملاءمة':'Fit'}</button></div>
+ <p class="muted" style="margin:8px 0 0;font-size:12.5px">${ar?'اسحب القطع لترتيبها — يُعاد التوصيل تلقائيًا. عُد إلى «تصميم» وأي تعديل يُنقل هنا تلقائيًا.':'Drag parts to arrange them — traces re-route automatically. Go back to Design any time; your changes transfer here automatically.'}</p></div>
+ <div class="box"><h3>${ar?'طريقة التصنيع':'How will you make it?'}</h3><div class="segm">${M.map(([k,l])=>`<button data-m="${k}" class="${C.method==k?'on':''}">${l}</button>`).join('')}</div>
+ ${num('trace',ar?'عرض المسار':'Trace width','mm',.1,.3,3)}${num('clear',ar?'المسافة الآمنة':'Clearance','mm',.05,.15,2)}${num('pad',ar?'قطر الوسادة':'Pad size','mm',.1,1.2,3.5)}${num('margin',ar?'هامش اللوحة':'Board margin','mm',.5,1,15)}</div>
+ ${C.method=='cnc'?`<div class="box"><h3>${ar?'إعدادات CNC':'CNC settings'}</h3>
+  ${num('tool',ar?'رأس الحفر V':'V-bit tip','mm',.05,.05,1)}${num('depth',ar?'عمق العزل':'Isolation depth','mm',.01,.03,.5)}${num('passes',ar?'عدد المرات':'Isolation passes','',1,1,4)}${num('feed',ar?'سرعة القطع':'Feed','mm/min',10,20,2000)}${num('plunge',ar?'سرعة النزول':'Plunge','mm/min',10,10,1000)}${num('rpm',ar?'سرعة المحور':'Spindle','RPM',500,1000,30000)}${num('thick',ar?'سماكة اللوحة':'Board thickness','mm',.1,.4,3.2)}${num('drill',ar?'ثقب القطع':'Part hole drill','mm',.05,.4,2)}${num('hdrDrill',ar?'ثقب الموصلات':'Header hole drill','mm',.05,.6,2)}${num('mill',ar?'لقمة القص':'Outline end mill','mm',.1,.5,3.2)}
+  <label class="chk"><input type="checkbox" id="mkMir" ${C.mirror?'checked':''}> ${ar?'اعكس للجهة السفلية (النحاس للأسفل)':'Mirror for bottom copper (parts on top)'}</label>
+  <label class="chk"><input type="checkbox" id="mkPaths" ${PCB.showPaths?'checked':''}> ${ar?'أظهر مسار الأداة':'Show tool paths'}</label></div>`:''}
+ <div class="box"><h3>${ar?'تنزيل ملفات التصنيع':'Download manufacturing files'}</h3>
+ ${C.method=='cnc'?`<button class="btn go wide" id="dlG">⬇ G-code (${ar?'عزل + ثقب + قص':'isolation + drill + outline'}) .zip</button><p class="muted" id="mkTime" style="font-size:12.5px;margin:6px 0 0"></p>`:''}
+ ${C.method=='toner'?`<button class="btn go wide" id="dlT">⬇ ${ar?'ملف الطباعة المعكوس (SVG)':'Mirrored print file (SVG)'}</button><button class="btn wide" id="dlGD">⬇ ${ar?'ملف الثقب G-code':'Drill G-code'} .zip</button>`:''}
+ <button class="btn ${C.method=='fab'?'go':''} wide" id="dlB">⬇ Gerber + ${ar?'ملف الثقوب':'drill'} .zip (JLCPCB / PCBWay)</button>
+ <button class="btn wide" id="dlP">⬇ ${ar?'صورة اللوحة':'Board image'} (SVG)</button>
+ <details class="muted" style="margin-top:8px;font-size:12.5px"><summary>${ar?'كيف أستخدم هذه الملفات؟':'How do I use these files?'}</summary>${C.method=='cnc'?(ar?'<ol><li>ثبّت لوحة نحاس على الآلة واضبط نقطة الصفر X/Y في الزاوية السفلية اليسرى، وZ على سطح النحاس (يُفضّل استخدام auto-level في Candle أو bCNC).</li><li>شغّل ملف isolation.nc برأس V.</li><li>بدّل اللقمة وشغّل ملفات drill_*.nc.</li><li>شغّل outline.nc بلقمة القص — تبقى 4 نتوءات تمسك اللوحة.</li><li>البس نظارة واقية واستخدم شفط الغبار — غبار FR4 مضر.</li></ol>':'<ol><li>Fix copper-clad board to the bed. Zero X/Y at the lower-left corner and Z on the copper (auto-levelling in Candle or bCNC helps a lot).</li><li>Run <b>isolation.nc</b> with the V-bit.</li><li>Change bit and run the <b>drill_*.nc</b> files.</li><li>Run <b>outline.nc</b> with the end mill — 4 small tabs hold the board; snap it out after.</li><li>Wear eye protection and use dust extraction: FR4 dust is harmful.</li></ol>'):C.method=='fab'?(ar?'ارفع ملف الـ zip كما هو في موقع JLCPCB أو PCBWay — سيعرض معاينة اللوحة والسعر.':'Upload the zip as-is on JLCPCB or PCBWay — they show a preview and price. 5 boards of this size are usually a few dollars plus shipping.'):(ar?'اطبع الملف بالحجم الفعلي (100%) على طابعة ليزر بورق لامع، اكوِه على النحاس، ثم احفره بكلوريد الحديد مع القفازات والنظارة.':'Print at 100% on a laser printer onto glossy paper, iron it onto clean copper, then etch (ferric chloride — gloves and goggles). Drill with the drill G-code or by hand.')}</details></div>`;
+ el.querySelectorAll('.segm [data-m]').forEach(b=>b.onclick=()=>{C.method=b.dataset.m;savePcbCfg();PCB.res=syncPCB(st);render();renderMake()});
+ el.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(!isNaN(v)){C[i.dataset.k]=v;savePcbCfg();if(['trace','clear','pad','margin'].includes(i.dataset.k))PCB.res=syncPCB(st);if(PCB.showPaths)gcodeIsolation(PCB.res);render();renderMake()}});
+ $('mkPlace').onclick=()=>{snap();PCB.res=syncPCB(st,true);fit();renderMake()};$('mkPack').onclick=()=>{snap();PCB.res=syncPCB(st,true,true);fit();renderMake()};$('mkFit').onclick=fit;$('mkRot').onclick=rotFp;
+ if($('mkMir'))$('mkMir').onchange=e=>{C.mirror=e.target.checked;savePcbCfg();if(PCB.showPaths)gcodeIsolation(PCB.res);render()};
+ if($('mkPaths'))$('mkPaths').onchange=e=>{PCB.showPaths=e.target.checked;if(PCB.showPaths){const g=gcodeIsolation(PCB.res);showTime(g)}render()};
+ const base='circuit-'+new Date().toISOString().slice(0,10);
+ if($('dlG'))$('dlG').onclick=()=>{const g=gcodeIsolation(R),files={'isolation.nc':g.text,...gcodeDrill(R),'outline.nc':gcodeOutline(R),'README.txt':'CircuitCraft CNC files\n\n1. isolation.nc  - V-bit '+C.tool+' mm, depth '+C.depth+' mm\n2. drill_*.nc     - one file per drill size\n3. outline.nc    - '+C.mill+' mm end mill, cuts outside the board with 4 tabs\n\nZero X/Y = lower-left corner of the board'+(C.mirror?' (paths are mirrored: copper side up)':'')+'. Zero Z = copper surface.\nBoard: '+W.toFixed(2)+' x '+H.toFixed(2)+' mm\n'};dl(base+'-cnc-gcode.zip',zipFiles(files));showTime(g);toast(ar?'تم تجهيز ملفات G-code':'G-code ready')};
+ if($('dlT'))$('dlT').onclick=()=>dl(base+'-toner-print.svg',tonerSVG(R),'image/svg+xml');
+ if($('dlGD'))$('dlGD').onclick=()=>dl(base+'-drill-gcode.zip',zipFiles(gcodeDrill(R)));
+ $('dlB').onclick=()=>{dl(base+'-gerbers.zip',zipFiles(gerberFiles(R)));toast(ar?'تم تجهيز ملفات Gerber':'Gerbers ready')};
+ $('dlP').onclick=()=>{const b=R.board;dl(base+'-board.svg',`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x-30} ${b.y-30} ${b.w+60} ${b.h+70}" width="${(b.w+60)*2}" height="${(b.h+70)*2}">${pcbScene(R,{view:{tx:0,ty:0,s:1}})}</svg>`,'image/svg+xml')};
+ if(PCB.lastTime)showTime(PCB.lastTime)}
+function showTime(g){PCB.lastTime=g;const el=$('mkTime');if(!el)return;const C=PCB.cfg,holes=allPads(PCB.res).length,min=g.len/C.feed+g.plunges*0.08+holes*0.12;el.textContent=(LANG=='ar'?'الوقت التقريبي: ':'Estimated machining time: ')+Math.ceil(min)+' min · '+(g.len/1000).toFixed(2)+' m '+(LANG=='ar'?'من مسارات العزل':'of isolation cuts')+' · '+holes+(LANG=='ar'?' ثقب':' holes')}
 let simQ=0;function resim(){if(!SIM.on)return;cancelAnimationFrame(simQ);simQ=requestAnimationFrame(()=>{try{runSim(st)}catch(e){console.error(e)}render();fidgetAfterSim();renderSim();renderInsp();tabDots()})}
-function changed(){render();renderInsp();renderBom();renderConn();save();if(SIM.on)resim();if($('p-code').classList.contains('on'))renderCode(true)}
+function changed(){if(PCB.on)PCB.res=syncPCB(st);render();if(PCB.on)renderMake();renderInsp();renderBom();renderConn();save();if(SIM.on)resim();if($('p-code').classList.contains('on'))renderCode(true)}
 function s2w(cx,cy){const r=svg.getBoundingClientRect(),y=(cy-r.top-view.ty)/view.s;return{x:(cx-r.left-view.tx)/view.s,y:D3ON?y/D3.c:y}}
-function fit(){const r=svg.getBoundingClientRect();if(r.width<20)return;D3ON=!!(TH.d3&&P3D);const c=D3ON?D3.c:1,b=sceneBounds(st);b.y-=30;b.h+=30;const s=Math.min(r.width/b.w,r.height/(b.h*c),1.6);view={s,tx:(r.width-b.w*s)/2-b.x*s,ty:(r.height-b.h*c*s)/2-b.y*c*s};render()}
+function fit(){const r=svg.getBoundingClientRect();if(r.width<20)return;if(PCB.on&&PCB.res){const b=PCB.res.board,m=40,s=Math.min((r.width-m*2)/b.w,(r.height-m*2-20)/b.h,3);view={s,tx:(r.width-b.w*s)/2-b.x*s,ty:(r.height-b.h*s)/2-b.y*s-10};render();return}D3ON=!!(TH.d3&&P3D);const c=D3ON?D3.c:1,b=sceneBounds(st);b.y-=30;b.h+=30;const s=Math.min(r.width/b.w,r.height/(b.h*c),1.6);view={s,tx:(r.width-b.w*s)/2-b.x*s,ty:(r.height-b.h*c*s)/2-b.y*c*s};render()}
 function zoomAt(f,cx,cy){const r=svg.getBoundingClientRect();if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2}const w=s2w(cx,cy);view.s=Math.max(.12,Math.min(5,view.s*f));view.tx=cx-r.left-w.x*view.s;view.ty=cy-r.top-w.y*view.s;render()}
 
 window.addPart=(type,x,y,label,rot)=>{const d=PD[type];if(x==null){const r=svg.getBoundingClientRect(),c=s2w(r.left+r.width/2,r.top+r.height/2);x=Math.round((c.x-d.w/2+(Math.random()*60-30))/10)*10;y=Math.round((c.y-d.h/2+(Math.random()*60-30))/10)*10}
  const p={uid:uidN++,type,x,y,rot:rot||0,label:label||d.en,props:Object.assign({},PROPS[type]||{})};st.parts.push(p);return p};
 window.addWire=(a,b,c)=>{const w={id:'w'+(uidN++),a,b,c:c||curWire};st.wires.push(w);return w};
-function delSel(){if(!sel)return;snap();if(sel.p!=null){st.wires=st.wires.filter(w=>w.a.p!=sel.p&&w.b.p!=sel.p);st.parts=st.parts.filter(p=>p.uid!=sel.p);delete SIM.dmg[sel.p]}else if(sel.w){st.wires=st.wires.filter(w=>w.id!=sel.w)}sel=null;changed()}
-function rotSel(){if(!sel||sel.p==null)return;snap();const p=st.parts.find(q=>q.uid==sel.p);p.rot=((p.rot||0)+90)%360;changed()}
+function delSel(){if(PCB.on||!sel)return;snap();if(sel.p!=null){st.wires=st.wires.filter(w=>w.a.p!=sel.p&&w.b.p!=sel.p);st.parts=st.parts.filter(p=>p.uid!=sel.p);delete SIM.dmg[sel.p]}else if(sel.w){st.wires=st.wires.filter(w=>w.id!=sel.w)}sel=null;changed()}
+function rotSel(){if(PCB.on)return rotFp();if(!sel||sel.p==null)return;snap();const p=st.parts.find(q=>q.uid==sel.p);p.rot=((p.rot||0)+90)%360;changed()}
 function dupSel(){if(!sel||sel.p==null)return;snap();const p=st.parts.find(q=>q.uid==sel.p);const n=addPart(p.type,p.x+30,p.y+30,p.label,p.rot);n.props=JSON.parse(JSON.stringify(p.props||{}));sel={p:n.uid};changed()}
 
 /* ================= pointer ================= */
@@ -167,16 +207,26 @@ function buildTabs(){$('tabs').innerHTML=TABS.map(([id,k])=>`<button data-tab="$
 function tabDots(){const b=document.querySelector('[data-tab=sim]');if(!b)return;const bad=SIM.on&&SIM.res&&SIM.res.warn.some(w=>w.lvl=='err'||w.lvl=='warn');let d=b.querySelector('.dot');if(bad&&!d){d=document.createElement('i');d.className='dot';b.prepend(d)}else if(!bad&&d)d.remove()}
 const mobile=()=>window.innerWidth<=860;
 function openTab(id,soft){if(soft&&mobile()&&side.classList.contains('min'))return;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab==id));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id=='p-'+id));if(mobile()&&side.classList.contains('min'))sheet('half');
- if(id=='sim')renderSim();if(id=='ai')renderAI();if(id=='code')renderCode()}
+ if(id=='sim')renderSim();if(id=='make')renderMake();if(id=='ai')renderAI();if(id=='code')renderCode()}
 function sheet(s){side.classList.remove('min','full');if(s!='half')side.classList.add(s);document.body.classList.toggle('sf',s=='full');setTimeout(()=>render(),220)}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)openTab(b.dataset.tab)});
 $('handle').onclick=()=>sheet(side.classList.contains('min')?'half':side.classList.contains('full')?'min':'full');
 $('fab').onclick=()=>{openTab('lib');sheet('half');const q=$('q');if(q&&!mobile())q.focus()};
 
 /* ================= modes ================= */
-function setMode(sim){SIM.on=sim;$('mDesign').classList.toggle('on',!sim);$('mSim').classList.toggle('on',sim);$('mSim').classList.toggle('sim',sim);pending=null;probe=null;
+function setMode(sim){if(PCB.on){PCB.on=false;$('mMake').classList.remove('on');setTimeout(fit,30)}SIM.on=sim;$('mDesign').classList.toggle('on',!sim);$('mSim').classList.toggle('on',sim);$('mSim').classList.toggle('sim',sim);pending=null;probe=null;
  $('wdot').style.display=sim?'none':'';if(sim){runSim(st);openTab('sim',1)}else{openTab('lib',1)}render();renderSim();renderInsp();tabDots()}
-$('mDesign').onclick=()=>setMode(false);$('mSim').onclick=()=>setMode(true);
+$('mDesign').onclick=()=>setMode(false);$('mSim').onclick=()=>setMode(true);$('mMake').onclick=()=>setMake();
+function setMake(){if(SIM.on)setMode(false);PCB.on=true;sel=null;pending=null;probe=null;['mDesign','mSim'].forEach(i=>$(i).classList.remove('on','sim'));$('mMake').classList.add('on');$('wdot').style.display='none';
+ PCB.res=syncPCB(st);openTab('make',1);fit();renderMake();toast(LANG=='ar'?'تم نقل تصميمك إلى لوحة الدوائر':'Your design was transferred to a circuit board')}
+/* ---- PCB footprint dragging (runs before the normal canvas handlers) ---- */
+let fpDrag=null;
+svg.addEventListener('pointerdown',e=>{if(!PCB.on)return;const g=e.target.closest&&e.target.closest('[data-fp]');if(!g)return;e.stopImmediatePropagation();svg.setPointerCapture(e.pointerId);
+ const uid=+g.dataset.fp,P=st.pcb.pos[uid],w=s2w(e.clientX,e.clientY);fpDrag={uid,ox:w.x-P.x,oy:w.y-P.y,sx:e.clientX,sy:e.clientY,moved:false};PCB.selFp=uid;render();renderMake()},true);
+svg.addEventListener('pointermove',e=>{if(!fpDrag)return;e.stopImmediatePropagation();if(!fpDrag.moved&&Math.hypot(e.clientX-fpDrag.sx,e.clientY-fpDrag.sy)<5)return;
+ if(!fpDrag.moved){snap();fpDrag.moved=true}const w=s2w(e.clientX,e.clientY),P=st.pcb.pos[fpDrag.uid];P.x=Math.round((w.x-fpDrag.ox)/5)*5;P.y=Math.round((w.y-fpDrag.oy)/5)*5;PCB.res=Object.assign({},PCB.res,{pos:st.pcb.pos});render()},true);
+svg.addEventListener('pointerup',e=>{if(!fpDrag)return;e.stopImmediatePropagation();const m=fpDrag.moved;fpDrag=null;if(m)changed()},true);
+function rotFp(){if(!PCB.on||PCB.selFp==null)return;snap();const P=st.pcb.pos[PCB.selFp];P.r=((P.r||0)+90)%360;changed()}
 $('simpill').onclick=()=>{openTab('sim');if(mobile())sheet('half')};
 
 /* ================= library pane ================= */
@@ -424,7 +474,7 @@ try{(JSON.parse(localStorage.getItem('cc2_custom')||'[]')).forEach(d=>registerCu
 let saved=null;try{saved=JSON.parse(localStorage.getItem('cc2_state')||'null')}catch(e){}
 if(saved&&saved.st&&saved.st.parts){st=saved.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();LANG=saved.lang||'en';curWire=saved.wire||'red';ROUTE=saved.route||'';TH=STYLES.find(s=>s.id==saved.style)||STYLES[0];if(saved.env)Object.assign(SIM.env,saved.env);if(saved.ctl)SIM.ctl=saved.ctl}
 $('stage').style.background=TH.bg;if(mobile())side.classList.add('min');applyLang();
-Object.assign(window,{netHi,checkDesign,netlistText,scopeState:scope,setProbe:k=>{probe=k;render();renderSim()},addPart,addWire,changed,resim,renderSim,render});
+Object.assign(window,{setMake,PCBget:()=>PCB,netHi,checkDesign,netlistText,scopeState:scope,setProbe:k=>{probe=k;render();renderSim()},addPart,addWire,changed,resim,renderSim,render});
 let l3=null;function load3D(){if(l3)return l3;l3=Promise.all([fetch('p3d/meta.json').then(r=>r.json()),fetch('p3d/sprites.json').then(r=>r.json())]).then(([m,s])=>{window.SPRITE_DATA=s;P3D=m;if(TH.d3){fit();renderLib()}}).catch(()=>{l3=null;if(TH.d3)toast(LANG=='ar'?'تعذّر تحميل القطع ثلاثية الأبعاد':'Could not load the 3D parts')});return l3}
 window.load3D=load3D;if(TH.d3)load3D();
 if(!st.parts.length){loadCPSAR();hist.length=0}else{changed();setTimeout(fit,30)}

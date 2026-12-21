@@ -24,6 +24,13 @@ Free, in the browser, no installation, works on phones. English and العربي
 
 **Live site:** https://xxcs4.github.io/curcit-design/ (after GitHub Pages is turned on)
 
+## Make a real PCB (CNC / factory / etching)
+Press **Make** at the top. Your design is transferred to a circuit board automatically: real 2.54 mm footprints, placement that follows your design, and an auto-router (single-sided or 2-layer). Any change you make in Design transfers again when you come back.
+- **CNC mill:** downloads a zip of G-code (isolation milling with a V-bit, drilling, board outline with tabs). Zero X/Y at the board's lower-left corner and Z on the copper.
+- **PCB factory:** Gerber + Excellon drill zip ready for JLCPCB or PCBWay.
+- **Toner transfer:** a mirrored, 1:1 print file for etching at home.
+Connections that can't be routed on one side are shown as yellow **J** jumper wires; switch to 2 layers or drag parts to fix them.
+
 ## Ideas taken from professional tools
 I researched KiCad, Altium, EasyEDA, Fritzing, Proteus, LTspice, Falstad, Tinkercad and Wokwi, read what users say about them on Reddit and in forums, and added the best parts:
 
