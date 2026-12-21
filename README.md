@@ -5,7 +5,7 @@ Made by Edrees Almahrooqi (UTAS, CSNW2203 — CPSAR project) for the students wh
 Free, in the browser, no installation, works on phones. English and العربية.
 
 ## What it does
-- **Design:** 86 parts: Arduino, ESP32, Raspberry Pi, sensors, motors, power, displays, radios.
+- **Design:** 108 parts: Arduino, ESP32, Raspberry Pi, sensors, motors, power, displays, radios.
   - There's a **breadboard**: drop a part so its legs land on the holes and it connects by itself, like on a real breadboard.
   - 26 drawing styles, including a **3D style rendered in Blender**, **three photorealistic ones** (workbench mat, studio white, wooden desk) with detailed Uno, Nano, ESP32 and Raspberry Pi 5 boards, and a **Playful fidget** style: tap a part to squish it, confetti when your circuit works, a shake when something burns.
 - **Simulate:** real DC circuit solving.

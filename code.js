@@ -5,13 +5,13 @@
    Arduino C++ (Uno/Nano/Mega/ESP32/ESP8266/STM32), MicroPython (Pico),
    Python gpiozero (Raspberry Pi).
    ===================================================================== */
-function codeLang(type){return type=='pico'?'micropython':(type=='rpi5'||type=='rpizero2w')?'python':'arduino'}
+function codeLang(type){return type=='pico'||type=='picow'?'micropython':(type=='rpi5'||type=='rpizero2w')?'python':'arduino'}
 function pinNum(type,name){const t=tok(name),n=name;
- if(type=='rpi5'||type=='rpizero2w'){const m=n.match(/GPIO(\d+)/);return m?m[1]:null}
- if(type=='pico'){const m=n.match(/GP(\d+)/);return m?m[1]:null}
+ if(type=='rpi5'||type=='rpizero2w'||type=='esp32c3'){const m=n.match(/GPIO(\d+)/);return m?m[1]:null}
+ if(type=='pico'||type=='picow'){const m=n.match(/GP(\d+)/);return m?m[1]:null}
  if(type=='esp32'){const map={VP:'36',VN:'39',TX0:'1',RX0:'3',TX2:'17',RX2:'16'};if(map[t])return map[t];const m=t.match(/^D(\d+)/);return m?m[1]:null}
  if(type=='esp32cam'){if(t=='U0R')return'3';if(t=='U0T')return'1';const m=t.match(/^IO(\d+)/);return m?m[1]:null}
- if(type=='esp8266'){if(t=='RX')return'3';if(t=='TX')return'1';return/^(D\d+|A0)$/.test(t)?t:null}
+ if(type=='esp8266'||type=='d1mini'){if(t=='RX')return'3';if(t=='TX')return'1';return/^(D\d+|A0)$/.test(t)?t:null}
  if(type=='nanoesp32')return/^(D\d+|A\d)$/.test(t)?t:null;
  if(type=='bluepill'){const m=t.match(/^([ABC])(\d+)$/);return m?`P${m[1]}${m[2]}`:null}
  const m=t.match(/^D(\d+)$/);if(m)return m[1];if(/^A\d+$/.test(t))return t;return null}
@@ -32,10 +32,10 @@ function codeModel(st){
  return{board,lang:codeLang(board.type),conns,parts,i2c}}
 function roleOf(it){const t=it.p.type,n=it.pin;
  if(t=='led'||t=='rgbled')return'led';if(t=='buzzer')return'buzzer';if(SERVO[t])return'servo';if(t=='esc45'||t=='bldcesc')return'esc';
- if(t=='hcsr04')return n=='TRIG'?'trig':'echo';if(t=='dht11'||t=='dht22')return'dht';if(t=='button'||t=='ttp223')return t=='button'?'button':'touch';
- if(t=='pir'||t=='irobs'||t=='flame'||(t=='rain'&&n=='DO')||(t=='soil'&&n=='DO')||(t=='mq2'&&n=='DO')||(t=='mq135'&&n=='DO')||(t=='ky038'&&n=='DO'))return'din';
- if(['pot','ldr','soil','mq2','mq135','rain','waterlvl','ky038','acs712','joystick'].includes(t))return'ain';
- if(t=='relay'||t=='npn'||t=='irf520'||t=='l298n'||t=='uln2003')return'dout';if(t=='ws2812')return'neo';if(t=='ds18b20')return'onewire';
+ if(t=='hcsr04')return n=='TRIG'?'trig':'echo';if(t=='dht11'||t=='dht22')return'dht';if(t=='button'||t=='ttp223'||t=='slidesw')return t=='ttp223'?'touch':'button';
+ if(t=='pir'||t=='irobs'||t=='flame'||t=='hall'||t=='ky040'||(t=='rain'&&n=='DO')||(t=='soil'&&n=='DO')||(t=='mq2'&&n=='DO')||(t=='mq135'&&n=='DO')||(t=='ky038'&&n=='DO'))return'din';
+ if(['pot','ldr','ntc','soil','mq2','mq135','rain','waterlvl','ky038','acs712','joystick'].includes(t))return'ain';
+ if(t=='relay'||t=='npn'||t=='irf520'||t=='l298n'||t=='uln2003'||t=='a4988'||t=='tb6612fng'||t=='laser')return'dout';if(t=='ws2812')return'neo';if(t=='ds18b20')return'onewire';
  if(/SDA|SCL/.test(n))return'i2c';return'other'}
 function genCode(st){const M=codeModel(st);if(!M)return{lang:'text',file:'notes.txt',code:'// Add a microcontroller board (Arduino, ESP32, Pico or Raspberry Pi) and wire parts to its pins.\n// CircuitCraft will then write starter code for you.'};
  const L=[];const seen=new Set();const defs=[];

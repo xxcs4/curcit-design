@@ -27,7 +27,10 @@ const BOARDS={
  esp32:{inputs:[{p:'VIN',min:4.5,max:12,abs:15},{p:'3V3',min:3.0,max:3.6,abs:3.9}],usbDev:[['micro-USB','VIN']],rails:[{p:'3V3',v:3.3,imax:.5}],gpio:/^(D\d|TX|RX|VP|VN)/,logic:3.3,abs:3.6,imax:.04,imp:40,draw:.12},
  esp8266:{inputs:[{p:'VIN',min:4.5,max:10,abs:12},{p:'3V3',min:3.0,max:3.6,abs:3.9}],usbDev:[['micro-USB','VIN']],rails:[{p:'3V3',v:3.3,imax:.5}],gpio:/^(D\d|A0|RX|TX)/,logic:3.3,abs:3.6,imax:.012,imp:50,draw:.08},
  esp32cam:{inputs:[{p:'5V',min:4.7,max:5.5,abs:6},{p:'3V3',min:3.1,max:3.6,abs:3.9}],ties:[['VCC','3V3']],rails:[{p:'3V3',v:3.3,imax:.5}],gpio:/^(IO|U0)/,logic:3.3,abs:3.6,imax:.04,imp:40,draw:.25},
- bluepill:{inputs:[{p:'5V',min:4.5,max:5.5,abs:6},{p:'3V3',min:2.0,max:3.6,abs:4}],usbDev:[['micro-USB','5V']],rails:[{p:'3V3',v:3.3,imax:.3}],gpio:/^[ABC]\d/,logic:3.3,abs:3.6,imax:.025,imp:40,draw:.03}
+ bluepill:{inputs:[{p:'5V',min:4.5,max:5.5,abs:6},{p:'3V3',min:2.0,max:3.6,abs:4}],usbDev:[['micro-USB','5V']],rails:[{p:'3V3',v:3.3,imax:.3}],gpio:/^[ABC]\d/,logic:3.3,abs:3.6,imax:.025,imp:40,draw:.03},
+ picow:{inputs:[{p:'VBUS',min:4.4,max:5.5,abs:6},{p:'VSYS',min:1.8,max:5.5,abs:6}],usbDev:[['micro-USB','VBUS']],ties:[['VBUS','VSYS']],rails:[{p:'3V3(OUT)',v:3.3,imax:.3}],gpio:/^GP\d/,logic:3.3,abs:3.6,imax:.012,imp:50,draw:.06},
+ d1mini:{inputs:[{p:'5V',min:4.5,max:5.5,abs:6},{p:'3V3',min:3.0,max:3.6,abs:3.9}],usbDev:[['micro-USB','5V']],rails:[{p:'3V3',v:3.3,imax:.5}],gpio:/^(D\d|A0|RX|TX)/,logic:3.3,abs:3.6,imax:.012,imp:50,draw:.08},
+ esp32c3:{inputs:[{p:'5V',min:4.5,max:5.5,abs:6},{p:'3V3',min:3.0,max:3.6,abs:3.9}],usbDev:[['USB-C','5V']],rails:[{p:'3V3',v:3.3,imax:.5}],gpio:/^GPIO\d/,logic:3.3,abs:3.6,imax:.04,imp:40,draw:.07}
 };
 /* ---------- simple powered modules ---------- */
 const M=(vcc,gnd,min,max,abs,I,o)=>Object.assign({vcc,gnd,min,max,abs,I},o||{});
@@ -69,7 +72,20 @@ const MODS={
  waterlvl:M('+','−',3,5.5,6,.02,{outs:[['S',(c,v,e)=>v*e.water/100*.9,2000]],read:e=>`water ${e.water} %`}),
  ttp223:M('VCC','GND',2,5.5,6,.002,{outs:[['I/O',(c,v)=>c.prop.pressed?v:0,100]],read:()=>''}),
  joystick:M('+5V','GND',3,5.5,6,.001,{outs:[['VRx',(c,v)=>v*(c.prop.x??50)/100,5000],['VRy',(c,v)=>v*(c.prop.y??50)/100,5000]],ins:['SW'],read:()=>''}),
- max7219:M('VCC','GND',4,5.5,6,.15,{ins:['DIN','CS','CLK'],screen:1,read:()=>'showing a pattern'})
+ max7219:M('VCC','GND',4,5.5,6,.15,{ins:['DIN','CS','CLK'],screen:1,read:()=>'showing a pattern'}),
+ bh1750:M('VCC','GND',2.4,5.5,6,.0002,{i2c:I2C,read:e=>`${Math.round(Math.pow(10,e.light/25))} lux`}),
+ max30102:M('VIN','GND',3,5.5,6,.02,{i2c:I2C,ins:['INT'],read:()=>'72 bpm · 98 % SpO2'}),
+ ina219:M('VCC','GND',3,5.5,6,.001,{i2c:I2C,read:()=>''}),
+ adxl345:M('VCC','GND',3,5.5,6,.0005,{i2c:I2C,read:()=>'X 0.00 g · Y 0.00 g · Z 1.00 g'}),
+ hmc5883l:M('VCC','GND',3,5.5,6,.0002,{i2c:I2C,read:()=>'heading 0° N'}),
+ pca9685:M('VCC','GND',2.3,5.5,6,.01,{i2c:I2C,ins:['OE'],read:()=>'16-ch PWM ready'}),
+ a4988:M('VDD','GND',3,5.5,6,.008,{ins:['STEP','DIR','EN'],read:()=>'stepper driver ready'}),
+ tb6612fng:M('VCC','GND',2.7,5.5,6,.002,{ins:['PWMA','AIN1','AIN2','STBY','BIN1','BIN2','PWMB'],read:()=>'dual H-bridge ready'}),
+ ky040:M('+','GND',3,5.5,6,.002,{pull:['CLK','DT','SW'],read:()=>''}),
+ hall:M('VCC','GND',3,5.5,6,.005,{outs:[['S',(c,v)=>c.prop.pressed?0:v,1000]],read:()=>''}),
+ laser:M('VCC','GND',3.3,5.5,6,.03,{ins:['S'],read:()=>''}),
+ hc12:M('VCC','GND',3.2,5.5,6,.016,{ins:['RXD','SET'],outs:[['TXD',()=>3.3,200]],read:()=>'433 MHz UART ready'}),
+ esp01:M('VCC 3.3V','GND',3,3.6,3.8,.08,{ins:['RX','CH_PD','RST'],outs:[['TX',()=>3.3,200]],read:()=>'Wi-Fi ready',note:'Needs a dedicated 3.3 V supply (300 mA peaks)'})
 };
 const SERVO={sg90:{min:4,max:6,abs:7,ih:.15},mg996r:{min:4.8,max:7.2,abs:8.4,ih:.5},mg90s:{min:4.8,max:6,abs:7,ih:.2}};
 const BATT={lipo:{vmin:6.6,vmax:8.4,r:.02,short:40},b18650:{vmin:3.0,vmax:4.2,r:.06,short:15},b9v:{vmin:7,vmax:9.4,r:1.7,short:2.5}};
@@ -326,7 +342,7 @@ function gpioPins(st){const out=[];for(const p of st.parts){const B=BOARDS[p.typ
 function defaultCtl(st,net,k){const n=net.nodeOf.get(k);if(n==null)return{mode:'in'};const ms=net.members[n].filter(x=>x!==k);
  for(const m of ms){const[u,i]=m.split('#')[0].split(':').map(Number);const p=st.parts.find(q=>q.uid===u);if(!p)continue;const nm=PD[p.type].pins[i].n;
   if(/PWM|SIG/.test(nm)&&(SERVO[p.type]||p.type=='esc45'||p.type=='bldcesc'))return{mode:'pwm',duty:p.type=='bldcesc'?0:.5};
-  if(['led','rgbled','resistor','buzzer','relay','l298n','uln2003','npn','ws2812'].includes(p.type))return{mode:'high'};
+  if(['led','rgbled','resistor','buzzer','relay','l298n','uln2003','npn','ws2812','a4988','tb6612fng','laser'].includes(p.type))return{mode:'high'};
   if(MODS[p.type]&&/^(TRIG|RXD?|CE|CSN|NSS|CS|SCK|MOSI|RST|XSHUT|CLK|DIO)$/.test(tok(nm)))return{mode:'high'}}
  return{mode:'in'}}
 
@@ -374,7 +390,7 @@ function anchor(net,E){
  for(const e of E)if(e.a>=0&&e.b>=0)par[f(e.a)]=f(e.b);
  const score=new Array(net.n).fill(0);
  net.members.forEach((ks,n)=>{for(const k of ks){const[u,i]=k.split('#')[0].split(':').map(Number);const p=SIMST.parts.find(q=>q.uid===u);if(!p)continue;const nm=PD[p.type].pins[i].n;
-  const s=(BOARDS[p.type]&&(tok(nm)=='GND'||k.endsWith('#G')))?3:(/^(−|GND|IN −|BAT −)/.test(nm)||nm.startsWith('− '))&&(BATT[p.type]||['usb5v','bench','solar','esc45','bldcesc','ubec','lm2596'].includes(p.type))?2:/GND|−/.test(nm)?1:0;if(s>score[n])score[n]=s}});
+  const s=(BOARDS[p.type]&&(tok(nm)=='GND'||k.endsWith('#G')))?3:(/^(−|GND|IN −|BAT −)/.test(nm)||nm.startsWith('− '))&&(BATT[p.type]||['usb5v','bench','solar','esc45','bldcesc','ubec','lm2596','lm7805'].includes(p.type))?2:/GND|−/.test(nm)?1:0;if(s>score[n])score[n]=s}});
  const best={};for(let n=0;n<net.n;n++){const r=f(n);if(best[r]==null||score[n]>score[best[r]])best[r]=n}
  for(const r in best)E.push({t:'R',a:best[r],b:-1,r:1e-3,tag:'anchor'});
 }
@@ -398,7 +414,43 @@ MODELS.irf520={build(c){if(SIM.dmg[c.p.uid])return;c.R('SIG','GND',1e4,'sig');co
 const motorLike=(R,rated,word)=>({build(c){if(SIM.dmg[c.p.uid])return;c.R(c.d.pins[0].n,c.d.pins[1].n,R,'m')},upd:()=>false,
  rep(c){const v=c.vd(c.d.pins[0].n,c.d.pins[1].n),i=Math.abs(c.I('m'));if(Math.abs(v)>rated*2.2)return{burn:`${v.toFixed(1)} V burns a ${rated} V ${word}`};const s=v/rated;
   return{state:Math.abs(s)>.15?'ok':'off',i,read:Math.abs(s)>.15?`${word} on · ${(i*1000).toFixed(0)} mA`:'off',msgs:Math.abs(v)>rated*1.25?[{lvl:'warn',txt:`${v.toFixed(1)} V is above its ${rated} V rating`}]:[],vis:{spd:s}}}});
-MODELS.pump=motorLike(25,5,'pump');MODELS.fan5v=motorLike(25,5,'fan');
+MODELS.pump=motorLike(25,5,'pump');MODELS.fan5v=motorLike(25,5,'fan');MODELS.vibmotor=motorLike(40,3,'vibration motor');
+MODELS.lm7805=regM({inp:'IN',ig:'GND',out:'OUT',og:'GND',min:7,abs:35,eff:1,r:.05,imax:1,lin:1,vout:(c,vin)=>Math.min(5,Math.max(0,vin-2))});
+MODELS.slidesw={build(c){const p=!!c.prop.pressed;c.R('COM','A',p?1e9:0.05,'a');c.R('COM','B',p?0.05:1e9,'b')},upd:()=>false,
+ rep(c){return{state:'ok',read:c.prop.pressed?'Position B (COM–B)':'Position A (COM–A)',msgs:[],vis:{pressed:c.prop.pressed}}}};
+MODELS.terminal={build(){},upd:()=>false,rep:()=>({state:'ok',read:'2-pin terminal',msgs:[]})};
+MODELS.ntc={build(c){const r=10000*Math.exp(3950*(1/(SIM.env.temp+273.15)-1/298.15));c.R('1','2',r,'r')},upd:()=>false,
+ rep(c){const r=10000*Math.exp(3950*(1/(SIM.env.temp+273.15)-1/298.15));return{state:'ok',read:`${fmtR(Math.round(r))} at ${SIM.env.temp} °C`,msgs:[]}}};
+{const base=MODELS.ina219;MODELS.ina219={build(c){if(SIM.dmg[c.p.uid])return;base.build(c);c.R('VIN+','VIN−',0.1,'sh')},upd:base.upd,
+ rep(c){const r=base.rep(c);if(r.burn)return r;const i=c.I('sh'),vb=c.vd('VIN−','GND');if(Math.abs(i)>3.5)r.msgs.push({lvl:'warn',txt:`${i.toFixed(2)} A is over the ±3.2 A range`});
+  if(vb>26)return{burn:`${vb.toFixed(1)} V bus — INA219 max is 26 V`};if(r.state!='off')r.read=`${vb.toFixed(2)} V · ${(i*1000).toFixed(0)} mA · ${(vb*i).toFixed(2)} W`;return r}}}
+{const base=MODELS.ky040;MODELS.ky040={build(c){base.build(c);c.R('SW','GND',c.prop.pressed?.1:1e9,'sw')},upd:base.upd,
+ rep(c){const r=base.rep(c);if(r.state!='off'&&!r.burn)r.read=c.prop.pressed?'button PRESSED':'encoder ready';r.vis=Object.assign(r.vis||{},{pressed:c.prop.pressed});return r}}}
+{const base=MODELS.hall;MODELS.hall={build:base.build,upd:base.upd,
+ rep(c){const r=base.rep(c);if(r.state!='off'&&!r.burn)r.read=c.prop.pressed?'MAGNET detected (LOW)':'no magnet (HIGH)';r.vis=Object.assign(r.vis||{},{pressed:c.prop.pressed});return r}}}
+{const base=MODELS.laser;MODELS.laser={build:base.build,upd:base.upd,
+ rep(c){const r=base.rep(c);if(r.burn||r.state=='off')return r;const on=!c.wired('S')||c.vd('S','GND')>2.0;r.read=on?'LASER ON (5 mW)':'standby (S LOW)';r.vis=Object.assign(r.vis||{},{on});return r}}}
+{const base=MODELS.a4988;MODELS.a4988={build(c){if(SIM.dmg[c.p.uid])return;base.build(c);if(c.st.motOn)c.R('VMOT','GND (mot)',Math.max(c.st.vm||12,1)/(c.st.step?.6:.05),'mot')},
+ upd(c){const bch=base.upd(c),vm=c.vd('VMOT','GND (mot)'),motOn=vm>=8&&vm<=38,en=!c.wired('EN')||c.vd('EN','GND')<1.5,step=motOn&&c.st.on&&en&&c.driven('STEP');
+  const ch=bch||motOn!==!!c.st.motOn||step!==!!c.st.step||Math.abs((c.st.vm||0)-vm)>.1;Object.assign(c.st,{motOn,vm,step});return ch},
+ rep(c){const r=base.rep(c);if(r.burn)return r;const vm=c.vd('VMOT','GND (mot)');if(vm>38)return{burn:`${vm.toFixed(1)} V on VMOT — A4988 max is 35 V`};
+  if(vm<-0.6)return{burn:'VMOT wired backwards'};if(r.state=='off')return r;if(!c.st.motOn){r.msgs.push({lvl:'info',txt:'Connect 8–35 V motor power to VMOT and GND (mot)'});r.read='logic on · no VMOT'}
+  else r.read=c.st.step?`stepping · ${vm.toFixed(1)} V`:`holding · ${vm.toFixed(1)} V`;return r}}}
+{const base=MODELS.tb6612fng;MODELS.tb6612fng={build(c){if(SIM.dmg[c.p.uid])return;base.build(c);const st=c.st;if(!st.on||!st.motOn)return;
+  const stby=!c.wired('STBY')||c.vd('STBY','GND')>2.0;const ch=[['AO1','AO2','AIN1','AIN2','PWMA'],['BO1','BO2','BIN1','BIN2','PWMB']];
+  ch.forEach(([o1,o2,i1,i2,pw])=>{const on=stby&&(!c.wired(pw)||c.vd(pw,'GND')>1.5);const vo=Math.max(0,(st.vm||0)-0.3);
+   if(on){c.Vs(o1,'GND',c.vd(i1,'GND')>2.0?vo:0,.35,'o'+o1);c.Vs(o2,'GND',c.vd(i2,'GND')>2.0?vo:0,.35,'o'+o2)}else{c.R(o1,'GND',1e6,'o'+o1);c.R(o2,'GND',1e6,'o'+o2)}});
+  if(st.pin>0)c.Is('VM','GND',st.pin,'qm')},
+ upd(c){const bch=base.upd(c),st=c.st,vm=c.vd('VM','GND'),motOn=vm>=2.5&&vm<=15;let pout=0;
+  if(st.on&&motOn)['AO1','AO2','BO1','BO2'].forEach(o=>{const i=-c.I('o'+o);if(i>0)pout+=i*Math.max(0,c.vd(o,'GND'))});
+  const pin=motOn?pout/(.9*Math.max(vm,1)):0;const ins=['AIN1','AIN2','PWMA','STBY','BIN1','BIN2','PWMB'].map(n=>c.vd(n,'GND')>2.0?1:0).join('');
+  const ch=bch||ins!==st.ins||motOn!==!!st.motOn||Math.abs((st.vm||0)-vm)>.05||Math.abs((st.pin||0)-pin)>Math.max(.003,pin*.02);Object.assign(st,{motOn,vm,pin,ins});return ch},
+ rep(c){const r=base.rep(c);if(r.burn)return r;const vm=c.vd('VM','GND');if(vm>15)return{burn:`${vm.toFixed(1)} V on VM — TB6612FNG max is 13.5 V`};
+  if(r.state=='off')return r;if(!c.st.motOn){r.msgs.push({lvl:'info',txt:'Connect 2.5–13.5 V motor power to VM'});r.read='logic on · no VM'}else r.read=`${vm.toFixed(1)} V motor rail`;
+  ['AO1','AO2','BO1','BO2'].forEach(o=>{const i=Math.abs(c.I('o'+o));if(i>1.2)r.msgs.push({lvl:'warn',txt:`${o} gives ${i.toFixed(2)} A, over 1.2 A continuous`})});r.state=r.msgs.some(m=>m.lvl=='warn')?'warn':'ok';return r}}}
+MODELS.nema17={build(c){c.R('1A','1B',4,'ca');c.R('2A','2B',4,'cb')},upd:()=>false,
+ rep(c){const d=c.run.parts.find(q=>q.type=='a4988'&&c.run.sameNode(q,'1A',c.p,'1A'));const st=d?(c.run.S[d.uid]||{}):{};
+  const step=!!st.step,hold=!!st.motOn&&!step;return{state:step||hold?'ok':'off',read:step?'stepping':hold?'holding torque':'stopped',msgs:[],vis:{spd:step?0.5:0}}}};
 
 /* ---------- parts made from a photo ---------- */
 function registerCustom(def){if(!PD[def.id]){PARTS.push(def)}else{Object.assign(PD[def.id],def);return}PD[def.id]=def;
