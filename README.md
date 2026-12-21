@@ -41,7 +41,7 @@ I researched KiCad, Altium, EasyEDA, Fritzing, Proteus, LTspice, Falstad, Tinker
 The usual complaints about those tools are price (Altium costs thousands of dollars a year), installing software, and a steep learning curve. CircuitCraft avoids all three: it's free, runs in the browser, and is built for beginners.
 
 ## The 3D parts
-`tools/render3d.py` builds every part as a 3D mesh in Blender (`pip install bpy`) and renders it from 4 angles with a tilted camera, real lighting and shadows. `tools/pack.py` turns the renders into the WebP files in `p3d/`. If you add a part, run both again.
+`tools/render3d.py` builds every part as a 3D mesh in Blender (`pip install bpy`) and renders it from 4 angles with a tilted camera, real lighting and shadows. `tools/pack.py` packs the renders into `p3d/sprites.json` (loaded only when someone picks the 3D style). If you add a part, run both again.
 
 ## Put it online for free (GitHub Pages, about 5 minutes)
 1. Make a free account at github.com and create a new **public** repository, e.g. `circuitcraft`.

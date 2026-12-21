@@ -181,7 +181,7 @@ $('simpill').onclick=()=>{openTab('sim');if(mobile())sheet('half')};
 
 /* ================= library pane ================= */
 let curCat='all',query='';
-function partPreview(d,th,cls,p){if(th.d3&&P3D&&P3D[d.id]){const b=P3D[d.id].r[0];return`<svg class="${cls||''}" viewBox="${b[0]} ${b[1]} ${b[2]} ${b[3]}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><image href="p3d/${d.id}_0.webp" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/></svg>`}const pad=14,vb={x:-pad,y:-pad,w:d.w+pad*2,h:d.h+pad*2},id='pv'+d.id+(cls||'');return`<svg class="${cls||''}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${defs(th,id)}${rect(vb.x,vb.y,vb.w,vb.h,0,th.bg2?`url(#${id}bg)`:th.bg,'none',0)}<g ${th.filter?`filter="url(#${id}f)"`:''}>${drawPart(d,th,p)}${pinMarks(d,th)}</g></svg>`}
+function partPreview(d,th,cls,p){if(th.d3&&P3D&&P3D[d.id]){const b=P3D[d.id].r[0];return`<svg class="${cls||''}" viewBox="${b[0]} ${b[1]} ${b[2]} ${b[3]}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"><image href="${(window.SPRITE_DATA||{})[d.id+'_0']||''}" x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}"/></svg>`}const pad=14,vb={x:-pad,y:-pad,w:d.w+pad*2,h:d.h+pad*2},id='pv'+d.id+(cls||'');return`<svg class="${cls||''}" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${defs(th,id)}${rect(vb.x,vb.y,vb.w,vb.h,0,th.bg2?`url(#${id}bg)`:th.bg,'none',0)}<g ${th.filter?`filter="url(#${id}f)"`:''}>${drawPart(d,th,p)}${pinMarks(d,th)}</g></svg>`}
 function renderLib(){const el=$('p-lib'),q=query.toLowerCase();
  let h=`<input class="search" id="q" placeholder="${t('search')}" value="${esc(query)}"><div class="chips"><button class="chip ${curCat=='all'?'on':''}" data-cat="all">${t('all')}</button>${Object.keys(CATS).map(c=>`<button class="chip ${curCat==c?'on':''}" data-cat="${c}">${catName(c)}</button>`).join('')}</div>`;
  for(const c of ['custom',...Object.keys(CATS).filter(x=>x!='custom')]){if(curCat!='all'&&curCat!=c)continue;const list=PARTS.filter(p=>p.cat==c&&(!q||(p.en+' '+p.ar+' '+p.id).toLowerCase().includes(q)));if(!list.length)continue;
@@ -371,7 +371,7 @@ function renderGallery(){SAMPLE=SAMPLE||sampleScene();const vb=sceneBounds(SAMPL
 $('bStyle').onclick=()=>{renderGallery();$('modal').classList.add('on')};$('mClose').onclick=()=>$('modal').classList.remove('on');
 $('modal').onclick=e=>{if(e.target.id=='modal')e.currentTarget.classList.remove('on')};
 $('sgrid').onclick=e=>{const c=e.target.closest('[data-st]');if(!c)return;setStyle(c.dataset.st);$('modal').classList.remove('on')};
-function setStyle(id){TH=STYLES.find(s=>s.id==id)||STYLES[0];document.body.classList.toggle('fidget',!!TH.fidget);fidOk=null;fidDmg=0;if(TH.fidget)setTimeout(confetti,200);$('styleName').textContent=sName(TH);$('stage').style.background=TH.bg;render();renderLib();renderInsp();save()}
+function setStyle(id){TH=STYLES.find(s=>s.id==id)||STYLES[0];if(TH.d3&&!P3D){load3D();toast(LANG=='ar'?'جارٍ تحميل القطع ثلاثية الأبعاد…':'Loading 3D parts…')}document.body.classList.toggle('fidget',!!TH.fidget);fidOk=null;fidDmg=0;if(TH.fidget)setTimeout(confetti,200);$('styleName').textContent=sName(TH);$('stage').style.background=TH.bg;render();renderLib();renderInsp();save()}
 
 /* ================= CPSAR example ================= */
 function loadCPSAR(){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg={};SIM.ctl={};
@@ -425,7 +425,8 @@ let saved=null;try{saved=JSON.parse(localStorage.getItem('cc2_state')||'null')}c
 if(saved&&saved.st&&saved.st.parts){st=saved.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();LANG=saved.lang||'en';curWire=saved.wire||'red';ROUTE=saved.route||'';TH=STYLES.find(s=>s.id==saved.style)||STYLES[0];if(saved.env)Object.assign(SIM.env,saved.env);if(saved.ctl)SIM.ctl=saved.ctl}
 $('stage').style.background=TH.bg;if(mobile())side.classList.add('min');applyLang();
 Object.assign(window,{netHi,checkDesign,netlistText,scopeState:scope,setProbe:k=>{probe=k;render();renderSim()},addPart,addWire,changed,resim,renderSim,render});
-fetch('p3d/meta.json').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;P3D=j;if(TH.d3){fit();renderLib()}}).catch(()=>{});
+let l3=null;function load3D(){if(l3)return l3;l3=Promise.all([fetch('p3d/meta.json').then(r=>r.json()),fetch('p3d/sprites.json').then(r=>r.json())]).then(([m,s])=>{window.SPRITE_DATA=s;P3D=m;if(TH.d3){fit();renderLib()}}).catch(()=>{l3=null;if(TH.d3)toast(LANG=='ar'?'تعذّر تحميل القطع ثلاثية الأبعاد':'Could not load the 3D parts')});return l3}
+window.load3D=load3D;if(TH.d3)load3D();
 if(!st.parts.length){loadCPSAR();hist.length=0}else{changed();setTimeout(fit,30)}
 window.addEventListener('resize',()=>render());
 window.CC={openPhoto,openExamples,loadBreadboardBlink,genCode:()=>genCode(st),registerCustom,setMode,loadCPSAR,runSim:()=>runSim(st),design,openTab,setStyle,fit,sheet};

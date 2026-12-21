@@ -1,7 +1,7 @@
 import json,glob,os
 from PIL import Image
 import numpy as np
-src='out';dst='../p3d';os.makedirs(dst,exist_ok=True)
+src='out';dst='webp';os.makedirs(dst,exist_ok=True)
 meta={};tot=0
 for j in sorted(glob.glob(src+'/*.json')):
     pid=os.path.basename(j)[:-5];info=json.load(open(j))
@@ -14,5 +14,10 @@ for j in sorted(glob.glob(src+'/*.json')):
         im=Image.fromarray(a.astype(np.uint8),'RGBA');im.save(f'{dst}/{pid}_{r}.webp','WEBP',quality=84,method=6,alpha_quality=90)
         tot+=os.path.getsize(f'{dst}/{pid}_{r}.webp')
     meta[pid]={'z':info['z'],'r':{k:v for k,v in info['r'].items()}}
-json.dump(meta,open(dst+'/meta.json','w'),separators=(',',':'))
+import base64
+final='../p3d';os.makedirs(final,exist_ok=True)
+for f in glob.glob(final+'/*'):os.remove(f)
+json.dump(meta,open(final+'/meta.json','w'),separators=(',',':'))
+spr={os.path.basename(f)[:-5]:'data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode() for f in sorted(glob.glob(dst+'/*.webp'))}
+json.dump(spr,open(final+'/sprites.json','w'),separators=(',',':'))
 print(len(meta),'parts',round(tot/1e6,2),'MB')
