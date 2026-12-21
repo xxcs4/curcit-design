@@ -1,8 +1,8 @@
 "use strict";
 /* ================= i18n ================= */
 const T={
-en:{appName:'CircuitCraft',rDef:'Wires: style default',rCurve:'Wires: curved',rOrtho:'Wires: square',rStraight:'Wires: straight',styles:'Style',example:'CPSAR example',new:'New',undo:'Undo',exportSvg:'Export SVG',exportPng:'Export PNG',save:'Save',open:'Open',library:'Parts',inspector:'Inspector',bom:'Cost',connections:'Wiring',pickStyle:'Choose a drawing style (26)',search:'Search 86 parts…',all:'All',specs:'Specifications',pinout:'Pinout',datasheet:'Datasheet / docs',price:'Price',approx:'estimate',total:'Total',qty:'Qty',unit:'Unit',sub:'Subtotal',part:'Part',from:'From',to:'To',wire:'Wire',rotate:'Rotate',dup:'Duplicate',del:'Delete',label:'Label',csv:'Download CSV',connected:'Connected to',none:'—',hintIdle:'Tap a part in Parts to add it · drag to move · tap a pin, then another pin to wire',hintPend:'Now tap the second pin (tap empty space to cancel)',noSel:'Nothing selected. Tap a part or wire on the canvas.',newWire:'Colour for new wires',tips:'Tips',tip1:'Tap a pin, then a second pin, to draw a wire.',tip2:'Drag empty space to pan · pinch or scroll to zoom.',tip3:'Keys: Space simulate · R rotate · Del delete · Ctrl+Z/Y undo/redo · ? all shortcuts.',emptyBom:'Add parts to see the bill of materials.',emptyConn:'No wires yet.',priceNote:'Prices in Omani rials (OMR). Prices without ≈ are from Oasis Tech Oman (checked Dec 2026); ≈ marks estimates — check before buying.',confirmNew:'Clear the canvas?',pins:'pins',wireColor:'Wire colour',cat:'Category',desc:'About',loaded:'CPSAR circuit loaded',styleN:'Style'},
-ar:{appName:'سيركت كرافت',rDef:'الأسلاك: حسب النمط',rCurve:'الأسلاك: منحنية',rOrtho:'الأسلاك: زوايا قائمة',rStraight:'الأسلاك: مستقيمة',styles:'النمط',example:'مثال CPSAR',new:'جديد',undo:'تراجع',exportSvg:'تصدير SVG',exportPng:'تصدير PNG',save:'حفظ',open:'فتح',library:'القطع',inspector:'الخصائص',bom:'التكلفة',connections:'التوصيلات',pickStyle:'اختر نمط الرسم (26)',search:'ابحث في أكثر من 60 قطعة…',all:'الكل',specs:'المواصفات',pinout:'الأطراف',datasheet:'ورقة البيانات',price:'السعر',approx:'تقديري',total:'المجموع',qty:'الكمية',unit:'السعر',sub:'المجموع الفرعي',part:'القطعة',from:'من',to:'إلى',wire:'السلك',rotate:'تدوير',dup:'تكرار',del:'حذف',label:'الاسم',csv:'تنزيل CSV',connected:'متصل بـ',none:'—',hintIdle:'اضغط على قطعة لإضافتها · اسحب للتحريك · اضغط طرفاً ثم طرفاً آخر للتوصيل',hintPend:'الآن اضغط الطرف الثاني (اضغط مكاناً فارغاً للإلغاء)',noSel:'لا يوجد تحديد. اضغط على قطعة أو سلك.',newWire:'لون الأسلاك الجديدة',tips:'نصائح',tip1:'اضغط طرفاً ثم طرفاً ثانياً لرسم سلك.',tip2:'اسحب المساحة الفارغة للتنقل · قرّب بإصبعين أو بعجلة الفأرة.',tip3:'المفاتيح: R تدوير · Del حذف · Ctrl+Z تراجع.',emptyBom:'أضف قطعاً لعرض قائمة المواد.',emptyConn:'لا توجد أسلاك بعد.',priceNote:'الأسعار بالريال العماني. الأسعار بدون ≈ من متجر Oasis Tech Oman (ديسمبر 2026)، و≈ تعني سعراً تقديرياً — تحقق قبل الشراء.',confirmNew:'مسح لوحة الرسم؟',pins:'طرف',wireColor:'لون السلك',cat:'الفئة',desc:'نبذة',loaded:'تم تحميل دائرة CPSAR',styleN:'النمط'}};
+en:{appName:'CircuitCraft',rDef:'Wires: style default',rCurve:'Wires: curved',rOrtho:'Wires: square',rStraight:'Wires: straight',styles:'Style',example:'CPSAR example',new:'New',undo:'Undo',exportSvg:'Export SVG',exportPng:'Export PNG',save:'Save',open:'Open',library:'Parts',inspector:'Inspector',bom:'Cost',connections:'Wiring',pickStyle:'Choose a drawing style (26)',search:'Search 108 parts…',all:'All',specs:'Specifications',pinout:'Pinout',datasheet:'Datasheet / docs',price:'Price',approx:'estimate',total:'Total',qty:'Qty',unit:'Unit',sub:'Subtotal',part:'Part',from:'From',to:'To',wire:'Wire',rotate:'Rotate',dup:'Duplicate',del:'Delete',label:'Label',csv:'Download CSV',connected:'Connected to',none:'—',hintIdle:'Tap a part in Parts to add it · drag to move · tap a pin, then another pin to wire',hintPend:'Now tap the second pin (tap empty space to cancel)',noSel:'Nothing selected. Tap a part or wire on the canvas.',newWire:'Colour for new wires',tips:'Tips',tip1:'Tap a pin, then a second pin, to draw a wire.',tip2:'Drag empty space to pan · pinch or scroll to zoom.',tip3:'Keys: Space simulate · R rotate · Del delete · Ctrl+Z/Y undo/redo · ? all shortcuts.',emptyBom:'Add parts to see the bill of materials.',emptyConn:'No wires yet.',priceNote:'Prices in Omani rials (OMR). Prices without ≈ are from Oasis Tech Oman (checked Dec 2026); ≈ marks estimates — check before buying.',confirmNew:'Clear the canvas?',pins:'pins',wireColor:'Wire colour',cat:'Category',desc:'About',loaded:'CPSAR circuit loaded',styleN:'Style'},
+ar:{appName:'سيركت كرافت',rDef:'الأسلاك: حسب النمط',rCurve:'الأسلاك: منحنية',rOrtho:'الأسلاك: زوايا قائمة',rStraight:'الأسلاك: مستقيمة',styles:'النمط',example:'مثال CPSAR',new:'جديد',undo:'تراجع',exportSvg:'تصدير SVG',exportPng:'تصدير PNG',save:'حفظ',open:'فتح',library:'القطع',inspector:'الخصائص',bom:'التكلفة',connections:'التوصيلات',pickStyle:'اختر نمط الرسم (26)',search:'ابحث في أكثر من 100 قطعة…',all:'الكل',specs:'المواصفات',pinout:'الأطراف',datasheet:'ورقة البيانات',price:'السعر',approx:'تقديري',total:'المجموع',qty:'الكمية',unit:'السعر',sub:'المجموع الفرعي',part:'القطعة',from:'من',to:'إلى',wire:'السلك',rotate:'تدوير',dup:'تكرار',del:'حذف',label:'الاسم',csv:'تنزيل CSV',connected:'متصل بـ',none:'—',hintIdle:'اضغط على قطعة لإضافتها · اسحب للتحريك · اضغط طرفاً ثم طرفاً آخر للتوصيل',hintPend:'الآن اضغط الطرف الثاني (اضغط مكاناً فارغاً للإلغاء)',noSel:'لا يوجد تحديد. اضغط على قطعة أو سلك.',newWire:'لون الأسلاك الجديدة',tips:'نصائح',tip1:'اضغط طرفاً ثم طرفاً ثانياً لرسم سلك.',tip2:'اسحب المساحة الفارغة للتنقل · قرّب بإصبعين أو بعجلة الفأرة.',tip3:'المفاتيح: R تدوير · Del حذف · Ctrl+Z تراجع.',emptyBom:'أضف قطعاً لعرض قائمة المواد.',emptyConn:'لا توجد أسلاك بعد.',priceNote:'الأسعار بالريال العماني. الأسعار بدون ≈ من متجر Oasis Tech Oman (ديسمبر 2026)، و≈ تعني سعراً تقديرياً — تحقق قبل الشراء.',confirmNew:'مسح لوحة الرسم؟',pins:'طرف',wireColor:'لون السلك',cat:'الفئة',desc:'نبذة',loaded:'تم تحميل دائرة CPSAR',styleN:'النمط'}};
 const SPK={Voltage:'الجهد',Logic:'المنطق',Interface:'الواجهة',Range:'المدى',Accuracy:'الدقة',CPU:'المعالج',RAM:'الذاكرة',Flash:'الذاكرة الوميضية',Wireless:'اللاسلكي',GPIO:'المنافذ',Current:'التيار',Torque:'العزم',Speed:'السرعة',Capacity:'السعة',Output:'الخرج',Resolution:'الدقة',Note:'ملاحظة',Frequency:'التردد',Angle:'الزاوية',Power:'القدرة','I2C address':'عنوان I2C',Sensor:'الحساس',Type:'النوع',Input:'الدخل',Size:'الحجم',Camera:'الكاميرا',Weight:'الوزن'};
 let LANG='en';
 const t=k=>(T[LANG]&&T[LANG][k])||T.en[k]||k;
@@ -287,7 +287,96 @@ const PARTS=[
  d:['Lab supply: set any voltage and a current limit.','مزود المختبر: اضبط أي جهد وحد التيار.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=power+supply',p:25},
 {id:'npn',cat:'passive',en:'NPN transistor 2N2222',ar:'ترانزستور NPN ‏2N2222',w:40,h:56,shape:'to92',c:'#1b1b1b',tag:'2222',
  pins:R_(['E','B','C'],10,56,10,'b'),sp:[['Current','600 mA max'],['Type','NPN, gain ≈100'],['Note','Put a 1 kΩ resistor on the base to switch motors or relays from a GPIO']],
- d:['Electronic switch: a small base current turns on a big load.','مفتاح إلكتروني: تيار صغير في القاعدة يشغل حملاً كبيراً.'],ds:'https://www.onsemi.com/products/discrete-power-modules/general-purpose-and-low-vcesat-transistors/p2n2222a',p:0.05}
+ d:['Electronic switch: a small base current turns on a big load.','مفتاح إلكتروني: تيار صغير في القاعدة يشغل حملاً كبيراً.'],ds:'https://www.onsemi.com/products/discrete-power-modules/general-purpose-and-low-vcesat-transistors/p2n2222a',p:0.05},
+/* ---- additional popular boards, sensors, drivers & passives ---- */
+{id:'picow',cat:'mcu',en:'Raspberry Pi Pico W',ar:'راسبيري باي بيكو W',w:220,h:90,shape:'board',c:'#2f8f46',
+ pins:[...R_(PICO.slice(0,20).map((n,i)=>(i+1)+' · '+n),15,90,10,'b'),...R_(PICO.slice(20).map((n,i)=>(21+i)+' · '+n).reverse(),15,0,10,'t'),{n:'micro-USB',x:0,y:45,s:'l'}],
+ sp:[['CPU','RP2040, 2× Cortex-M0+ @ 133 MHz'],['Wireless','2.4 GHz Wi-Fi (CYW43439), Bluetooth 5.2'],['RAM','264 KB SRAM'],['Flash','2 MB'],['Logic','3.3 V'],['GPIO','26 GPIO, 3 ADC, PIO']],
+ d:['Pico with built-in Wi-Fi and Bluetooth for MicroPython IoT projects.','بيكو مع واي فاي وبلوتوث مدمج لمشاريع إنترنت الأشياء بـ MicroPython.'],ds:'https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf',p:3.5,q:'Raspberry Pi Pico W'},
+{id:'d1mini',cat:'mcu',en:'Wemos D1 mini (ESP8266)',ar:'ويموس D1 mini',w:110,h:130,shape:'board',sub:'wroom',c:'#1f5fbf',
+ pins:[...C_(['RST','A0','D0','D5','D6','D7','D8','3V3'],8,20,12,'l'),...C_(['TX','RX','D1 SCL','D2 SDA','D3','D4','GND','5V'],102,20,12,'r'),{n:'micro-USB',x:55,y:130,s:'b'}],
+ sp:[['CPU','ESP8266 @ 80/160 MHz'],['Flash','4 MB'],['Wireless','Wi-Fi 2.4 GHz'],['Logic','3.3 V'],['GPIO','11 digital, 1 analog (A0)']],
+ d:['Compact breadboard-friendly ESP8266 Wi-Fi board.','لوحة ESP8266 صغيرة ومناسبة للوحة التجارب.'],ds:'https://www.wemos.cc/en/latest/d1/d1_mini.html',p:1.8,q:'Wemos D1 mini'},
+{id:'esp32c3',cat:'mcu',en:'ESP32-C3 SuperMini',ar:'ESP32-C3 سوبر ميني',w:90,h:120,shape:'board',c:'#1e1e1e',
+ pins:[...C_(['GPIO5','GPIO6','GPIO7','GPIO8 SDA','GPIO9 SCL','GPIO10','GPIO20 RX','GPIO21 TX'],8,22,12,'l'),...C_(['5V','GND','3V3','GPIO4','GPIO3','GPIO2','GPIO1','GPIO0'],82,22,12,'r'),{n:'USB-C',x:45,y:0,s:'t'}],
+ sp:[['CPU','ESP32-C3 RISC-V @ 160 MHz'],['Flash','4 MB'],['Wireless','Wi-Fi 2.4 GHz + Bluetooth 5 LE'],['Logic','3.3 V'],['Size','18 × 22.5 mm']],
+ d:['Thumb-sized USB-C ESP32-C3 board for tiny wireless builds.','لوحة ESP32-C3 صغيرة جداً بمنفذ USB-C للمشاريع اللاسلكية المدمجة.'],ds:'https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf',p:3.0,q:'ESP32-C3 SuperMini'},
+{id:'bh1750',cat:'sensor',en:'BH1750 light sensor',ar:'حساس الإضاءة BH1750',w:60,h:50,shape:'module',sub:'tof',c:'#1f5fbf',
+ pins:R_(['VCC','GND','SCL','SDA','ADDR'],10,50,10,'b'),
+ sp:[['Voltage','3–5 V'],['Interface','I2C'],['I2C address','0x23 (0x5C)'],['Range','1–65535 lux']],
+ d:['Digital ambient light sensor that reads directly in lux.','حساس إضاءة رقمي يقيس شدة الضوء مباشرة بوحدة اللوكس.'],ds:'https://www.mouser.com/datasheet/2/348/bh1750fvi-e-186247.pdf',p:1.2,q:'BH1750 light sensor'},
+{id:'max30102',cat:'sensor',en:'MAX30102 heart-rate / SpO2',ar:'حساس نبض القلب MAX30102',w:60,h:60,shape:'module',sub:'tof',c:'#1e1e1e',
+ pins:R_(['VIN','SDA','SCL','INT','GND'],10,60,10,'b'),
+ sp:[['Voltage','3.3–5 V'],['Interface','I2C'],['I2C address','0x57'],['Sensor','Red + IR optical pulse oximeter']],
+ d:['Measures heart rate and blood oxygen from a fingertip.','يقيس معدل ضربات القلب وتشبع الأكسجين من طرف الإصبع.'],ds:'https://www.analog.com/en/products/max30102.html',p:2.0,q:'MAX30102 sensor'},
+{id:'ina219',cat:'sensor',en:'INA219 current/power sensor',ar:'حساس التيار والقدرة INA219',w:80,h:64,shape:'module',sub:'term',c:'#1f5fbf',
+ pins:[...C_(['VIN+','VIN−'],80,22,20,'r'),...R_(['VCC','GND','SCL','SDA'],10,64,12,'b')],
+ sp:[['Voltage','3–5.5 V logic'],['Interface','I2C'],['I2C address','0x40'],['Range','0–26 V bus, ±3.2 A'],['Note','High-side 0.1 Ω shunt']],
+ d:['Measures DC voltage, current and power over I2C.','يقيس الجهد والتيار والقدرة عبر واجهة I2C.'],ds:'https://www.ti.com/product/INA219',p:1.8,q:'INA219 current sensor'},
+{id:'adxl345',cat:'sensor',en:'ADXL345 3-axis accelerometer',ar:'حساس التسارع ADXL345',w:70,h:56,shape:'module',sub:'chipS',c:'#1f5fbf',
+ pins:R_(['GND','VCC','CS','INT1','INT2','SDO','SDA','SCL'],7,56,8,'b'),
+ sp:[['Voltage','3.3–5 V'],['Interface','I2C / SPI'],['I2C address','0x53 (0x1D)'],['Range','±2 / ±4 / ±8 / ±16 g']],
+ d:['Digital 3-axis accelerometer for tilt, shock and vibration.','حساس تسارع ثلاثي المحاور للميل والصدمات والاهتزاز.'],ds:'https://www.analog.com/en/products/adxl345.html',p:1.5,q:'ADXL345 module'},
+{id:'hmc5883l',cat:'sensor',en:'HMC5883L compass / magnetometer',ar:'البوصلة المغناطيسية HMC5883L',w:60,h:50,shape:'module',sub:'chipS',c:'#1f5fbf',
+ pins:R_(['VCC','GND','SCL','SDA','DRDY'],10,50,10,'b'),
+ sp:[['Voltage','3.3–5 V'],['Interface','I2C'],['I2C address','0x1E (QMC5883L: 0x0D)'],['Sensor','3-axis magnetic field']],
+ d:['Digital compass for robot and drone heading.','بوصلة رقمية لتحديد اتجاه الروبوتات والدرون.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=HMC5883L',p:1.5,q:'HMC5883L magnetometer'},
+{id:'pca9685',cat:'act',en:'PCA9685 16-ch PWM / servo driver',ar:'مشغل سيرفو 16 قناة PCA9685',w:150,h:80,shape:'module',sub:'chipS',c:'#1f5fbf',
+ pins:[...C_(['GND','OE','SCL','SDA','VCC','V+'],0,15,10,'l'),...R_(['V+ (pwr)','GND (pwr)'],110,0,16,'t'),...R_(['CH0','CH1','CH2','CH3','CH4','CH5','CH6','CH7'],35,80,12,'b')],
+ sp:[['Voltage','3.3–5 V logic, 5–6 V servo V+'],['Interface','I2C'],['I2C address','0x40'],['Output','16 channels, 12-bit PWM']],
+ d:['Drives up to 16 servos or LEDs using just two I2C pins.','يشغّل حتى 16 محرك سيرفو أو LED عبر طرفي I2C فقط.'],ds:'https://www.nxp.com/products/power-management/lighting-driver-and-controller-ics/led-controllers/16-channel-12-bit-pwm-fm-plus-ic-bus-led-controller:PCA9685',p:2.2,q:'PCA9685 servo driver'},
+{id:'a4988',cat:'act',en:'A4988 stepper driver',ar:'مشغل المحرك الخطوي A4988',w:80,h:100,shape:'module',sub:'heatsink',c:'#c62828',
+ pins:[...C_(['EN','MS1','MS2','MS3','RST','SLP','STEP','DIR'],0,15,10,'l'),...C_(['VMOT','GND (mot)','2B','2A','1A','1B','VDD','GND'],80,15,10,'r')],
+ sp:[['Voltage','8–35 V motor, 3–5.5 V logic'],['Current','up to 2 A (with heatsink)'],['Note','Tie RST to SLP; add 100 µF cap on VMOT']],
+ d:['Microstepping driver for bipolar stepper motors like NEMA 17.','مشغل دقيق للمحركات الخطوية ثنائية القطب مثل NEMA 17.'],ds:'https://www.allegromicro.com/en/products/motor-drivers/brush-dc-motor-drivers/a4988',p:1.2,q:'A4988 stepper driver'},
+{id:'tb6612fng',cat:'act',en:'TB6612FNG dual motor driver',ar:'مشغل المحركات TB6612FNG',w:80,h:100,shape:'module',sub:'chipS',c:'#c62828',
+ pins:[...C_(['VM','VCC','GND','AO1','AO2','BO2','BO1','GND'],0,15,10,'l'),...C_(['PWMA','AIN2','AIN1','STBY','BIN1','BIN2','PWMB','GND'],80,15,10,'r')],
+ sp:[['Voltage','2.5–13.5 V motors, 2.7–5.5 V logic'],['Current','1.2 A continuous (3.2 A peak) / ch'],['Note','Efficient MOSFET H-bridge — cooler than L298N']],
+ d:['Compact dual MOSFET H-bridge for two DC motors.','جسر H مزدوج صغير وفعّال لمحركي تيار مستمر.'],ds:'https://toshiba.semicon-storage.com/info/docget.jsp?did=10660&prodName=TB6612FNG',p:3.5,q:'TB6612FNG motor driver'},
+{id:'ky040',cat:'sensor',en:'KY-040 rotary encoder',ar:'المشفر الدوار KY-040',w:70,h:60,shape:'module',sub:'stick',c:'#1e1e1e',
+ pins:C_(['CLK','DT','SW','+','GND'],0,10,10,'l'),
+ sp:[['Voltage','3.3–5 V'],['Output','Quadrature A/B + push switch'],['Note','20 detents per full turn']],
+ d:['Endless-turn dial with a built-in push button for menus.','قرص دوّار لا نهائي مع زر ضغط مدمج للقوائم.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=KY-040',p:0.9,q:'KY-040 rotary encoder'},
+{id:'hall',cat:'sensor',en:'Hall effect sensor (KY-003)',ar:'حساس هول المغناطيسي',w:50,h:60,shape:'module',sub:'chipS',c:'#1e1e1e',
+ pins:R_(['GND','VCC','S'],15,60,10,'b'),
+ sp:[['Voltage','3.3–5 V'],['Output','Digital (LOW near magnet)'],['Sensor','A3144 Hall switch']],
+ d:['Detects nearby magnets for speed sensing and door switches.','يكتشف المغناطيس القريب لقياس السرعة وحساسات الأبواب.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=A3144',p:0.7,q:'KY-003 hall effect sensor'},
+{id:'laser',cat:'act',en:'Laser diode module (KY-008)',ar:'وحدة الليزر KY-008',w:60,h:40,shape:'module',sub:'tof',c:'#1e1e1e',
+ pins:C_(['S','VCC','GND'],0,10,10,'l'),
+ sp:[['Voltage','5 V'],['Current','~30 mA'],['Type','650 nm red laser, 5 mW'],['Note','Never shine into eyes']],
+ d:['Red laser dot module for tripwires and optical alignment.','وحدة ليزر أحمر لحواجز الليزر والمحاذاة البصرية.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=KY-008',p:0.7,q:'KY-008 laser module'},
+{id:'ntc',cat:'sensor',en:'NTC thermistor 10k',ar:'مقاومة حرارية NTC 10k',w:40,h:60,shape:'ldr',c:'#1b1b1b',
+ pins:R_(['1','2'],15,60,10,'b'),
+ sp:[['Type','10 kΩ @ 25 °C, B = 3950'],['Range','−40–125 °C'],['Note','Use with a 10 kΩ resistor as a divider']],
+ d:['Resistance drops as temperature rises.','تقل مقاومتها كلما ارتفعت درجة الحرارة.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=NTC+10k',p:0.15,q:'NTC thermistor 10k'},
+{id:'hc12',cat:'comm',en:'HC-12 433 MHz transceiver',ar:'وحدة لاسلكية HC-12',w:80,h:56,shape:'module',sub:'antenna',c:'#1f5fbf',
+ pins:C_(['VCC','GND','RXD','TXD','SET'],0,8,10,'l'),
+ sp:[['Voltage','3.2–5.5 V'],['Frequency','433.4–473.0 MHz'],['Interface','UART (9600 baud)'],['Range','up to ~1 km line of sight']],
+ d:['Long-range transparent serial radio link.','رابط راديو تسلسلي بعيد المدى.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=HC-12',p:2.5,q:'HC-12 433MHz module'},
+{id:'esp01',cat:'comm',en:'ESP-01 Wi-Fi module',ar:'وحدة واي فاي ESP-01',w:70,h:60,shape:'module',sub:'antenna',c:'#1e1e1e',
+ pins:[...C_(['GND','GPIO2','GPIO0','RX'],0,15,10,'l'),...C_(['TX','CH_PD','RST','VCC 3.3V'],70,15,10,'r')],
+ sp:[['Voltage','3.3 V ONLY (300 mA peaks)'],['Wireless','Wi-Fi 2.4 GHz (ESP8266)'],['Interface','UART AT commands'],['Note','Tie CH_PD to 3.3 V; never feed 5 V']],
+ d:['Tiny ESP8266 Wi-Fi add-on module for Arduino boards.','وحدة واي فاي ESP8266 صغيرة لإضافة الاتصال للوحات أردوينو.'],ds:'https://www.espressif.com/sites/default/files/documentation/0a-esp8266ex_datasheet_en.pdf',p:1.2,q:'ESP-01 ESP8266'},
+{id:'lm7805',cat:'power',en:'LM7805 5V regulator',ar:'منظم الجهد LM7805 ‏5V',w:48,h:60,shape:'to92',c:'#1b1b1b',tag:'7805',
+ pins:R_(['IN','GND','OUT'],14,60,10,'b'),
+ sp:[['Input','7–35 V'],['Output','5.0 V / 1 A (with heatsink)'],['Type','Linear regulator (TO-220)']],
+ d:['Classic 5 V linear voltage regulator.','منظم الجهد الخطي الكلاسيكي 5 فولت.'],ds:'https://www.ti.com/product/LM7805',p:0.25,q:'LM7805 regulator'},
+{id:'slidesw',cat:'passive',en:'Slide switch (SPDT)',ar:'مفتاح منزلق SPDT',w:50,h:40,shape:'module',sub:'tag',tag:'SW',c:'#2a2a2a',
+ pins:R_(['A','COM','B'],15,40,10,'b'),
+ sp:[['Type','SPDT 3-pin slide switch'],['Current','500 mA @ 50 V']],
+ d:['Toggles COM between pin A and pin B (great for power switches).','يبدّل الطرف المشترك COM بين A وB (مناسب لمفاتيح التشغيل).'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=SS12D00',p:0.1,q:'SPDT slide switch'},
+{id:'terminal',cat:'passive',en:'Screw terminal (2-pin)',ar:'طرف توصيل لولبي 2-pin',w:44,h:40,shape:'module',sub:'term',c:'#2e7d32',
+ pins:R_(['1','2'],12,40,20,'b'),
+ sp:[['Type','2-pin 5.08 mm screw terminal'],['Current','10 A @ 300 V'],['Note','Connects external power or motor wires to a PCB']],
+ d:['Clamp-down connector for thick power or motor wires.','موصل لولبي لتثبيت أسلاك الطاقة أو المحركات السميكة.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=KF301',p:0.15,q:'2 pin screw terminal 5.08mm'},
+{id:'vibmotor',cat:'act',en:'Vibration motor (coin)',ar:'محرك اهتزاز صغير',w:56,h:56,shape:'bldc',c:'#c3c8cf',
+ pins:C_(['+ (red)','− (blue)'],0,21,14,'l'),
+ sp:[['Voltage','2–3.6 V (3 V rated)'],['Current','~70 mA'],['Size','10 mm coin']],
+ d:['Tiny flat haptic motor for buzzes and alerts.','محرك اهتزاز مسطح صغير للتنبيهات اللمسية.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=1027+vibration+motor',p:1.0,q:'mini vibration motor'},
+{id:'nema17',cat:'act',en:'NEMA 17 stepper motor',ar:'محرك خطوي NEMA 17',w:84,h:84,shape:'bldc',c:'#2a2a2a',
+ pins:C_(['1A','1B','2A','2B'],0,27,10,'l'),
+ sp:[['Voltage','12–24 V (via driver)'],['Current','1.2–1.7 A per phase'],['Angle','1.8° (200 steps/rev)'],['Note','Drive with A4988 or DRV8825']],
+ d:['High-torque bipolar stepper for 3D printers and CNC machines.','محرك خطوي عالي العزم للطابعات ثلاثية الأبعاد وآلات CNC.'],ds:'https://www.alldatasheet.com/view.jsp?Searchword=NEMA+17',p:3.5,q:'NEMA 17 stepper motor'}
 ];
 const PD=Object.fromEntries(PARTS.map(p=>[p.id,p]));
 const pname=d=>LANG=='ar'?d.ar:d.en;
@@ -338,7 +427,7 @@ function WCOL(th,c){const m=th.wire.mode;
  if(th.dark&&lum(c)<.15)return '#5a5a5a';return c}
 
 
-const PROPS={resistor:{r:220},led:{color:'red'},pot:{knob:50},button:{pressed:false},lipo:{cap:2200},b18650:{cap:2600},b9v:{cap:500},bench:{v:12,ilim:3},lm2596:{vout:5},usb5v:{}};
+const PROPS={resistor:{r:220},led:{color:'red'},pot:{knob:50},button:{pressed:false},slidesw:{pressed:false},hall:{pressed:false},ky040:{pressed:false},lipo:{cap:2200},b18650:{cap:2600},b9v:{cap:500},bench:{v:12,ilim:3},lm2596:{vout:5},usb5v:{}};
 const LEDC={red:['#e53935',2.0],green:['#43a047',2.2],blue:['#1e88e5',3.0],yellow:['#fdd835',2.1],white:['#f5f5f5',3.0]};
 const RVALS=[10,47,100,220,330,470,1000,2200,4700,10000,22000,47000,100000];
 const fmtR=r=>r>=1e6?(r/1e6)+' MΩ':r>=1000?(r/1000)+' kΩ':r+' Ω';
@@ -378,7 +467,13 @@ const BUY={
  sg90:{robo:{p:1.0,u:'https://robocirkit.com/collections/servo-motors'},amazon:{p:1.204,u:'https://www.amazon.ae/TowerPro-micro-servo-arduino-raspberry/dp/B0839NZK1P'},ali:{p:0.223,u:'https://www.aliexpress.com/w/wholesale-sg90-micro-servo.html',n:'4-pack ≈US$2.33 → per servo'}},
  hcsr04:{robo:{p:0.9,u:'https://robocirkit.com/collections/sensors'},oasis:{p:1.1},amazon:{p:1.674,u:'https://www.amazon.ae/Besomi-Electronics-Ultrasonic-HC-SR04-Distance/dp/B0CJMGPCBR'},ali:{p:0.385,u:'https://www.aliexpress.com/w/wholesale-ultrasonic-sensor-hc-sr04.html',n:'typically US$1–3'}},
  l298n:{robo:{p:1.2,u:'https://robocirkit.com/collections/servo-motors'},amazon:{p:2.408,u:'https://www.amazon.ae/Yanmis-Driver-Channel-Stepper-Anti-Jamming/dp/B0FY1TMBBH'}},
- dht11:{oasis:{p:3}},dht22:{oasis:{p:3.6}},mpu6050:{oasis:{p:1.7}},pir:{oasis:{p:.9}},soil:{oasis:{p:1}},mq135:{oasis:{p:2.3}},irobs:{oasis:{p:.7}},rain:{oasis:{p:1}},ldr:{oasis:{p:.05}},hx711:{oasis:{p:1}},sdcard:{oasis:{p:1}},ds3231:{oasis:{p:.8}}
+ dht11:{oasis:{p:3}},dht22:{oasis:{p:3.6}},mpu6050:{oasis:{p:1.7}},pir:{oasis:{p:.9}},soil:{oasis:{p:1}},mq135:{oasis:{p:2.3}},irobs:{oasis:{p:.7}},rain:{oasis:{p:1}},ldr:{oasis:{p:.05}},hx711:{oasis:{p:1}},sdcard:{oasis:{p:1}},ds3231:{oasis:{p:.8}},
+ esp32c3:{robo:{p:3.0,u:'https://robocirkit.com/collections/boards',n:'ESP32-C3'},ali:{p:0.95}},
+ ina219:{robo:{p:1.8,u:'https://robocirkit.com/collections/sensors'},ali:{p:0.65}},
+ tb6612fng:{robo:{p:3.5,u:'https://robocirkit.com/collections/servo-motors'},ali:{p:0.75}},
+ vibmotor:{robo:{p:1.0,u:'https://robocirkit.com/collections/servo-motors',n:'Mini Vibration Motor'},ali:{p:0.25}},
+ nema17:{robo:{p:3.5,u:'https://robocirkit.com/collections/servo-motors',n:'Stepper Motor NEMA17 I'},ali:{p:2.8}},
+ picow:{ali:{p:2.7,n:'≈US$7'}},d1mini:{ali:{p:0.95}},bh1750:{ali:{p:0.55}},max30102:{ali:{p:0.95}},adxl345:{ali:{p:0.75}},hmc5883l:{ali:{p:0.75}},pca9685:{ali:{p:1.1}},a4988:{ali:{p:0.55}},ky040:{ali:{p:0.45}},hall:{ali:{p:0.35}},laser:{ali:{p:0.3}},ntc:{ali:{p:0.1}},hc12:{ali:{p:1.5}},esp01:{ali:{p:0.65}},lm7805:{ali:{p:0.15}},slidesw:{ali:{p:0.08}},terminal:{ali:{p:0.1}}
 };
 const buyQ=d=>d.q||d.en.replace(/\(.*?\)/g,'').replace(/[“”"]/g,'').trim();
 function buyList(d){const b=BUY[d.id]||{};return Object.keys(SHOPS).map(k=>{const x=b[k];return{k,shop:SHOPS[k],p:x&&x.p!=null?x.p:null,u:(x&&x.u)||SHOPS[k].url(buyQ(d)),n:x&&x.n}})}

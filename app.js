@@ -39,9 +39,10 @@ const TABS=[['lib','library'],['insp','details'],['sim','simTab'],['make','makeT
 ICON.code='<path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/>';
 
 /* ================= state ================= */
-window.st={parts:[],wires:[]};window.uidN=1;window.sel=null;window.pending=null;let ptrW=null,curWire='red',probe=null;
+window.st={parts:[],wires:[]};window.uidN=1;window.sel=null;window.pending=null;let ptrW=null,curWire='red',probe=null,probe2=null,probeArm=0,marquee=null,clipBuf=null;
 window.view={tx:40,ty:40,s:1};const hist=[];
 const fut=[];window.snap=()=>{hist.push(JSON.stringify(st));if(hist.length>60)hist.shift();fut.length=0};
+function selIds(){if(!sel)return[];if(sel.ps&&sel.ps.length)return sel.ps;return sel.p!=null?[sel.p]:[]}
 function redo(){if(!fut.length)return;hist.push(JSON.stringify(st));st=JSON.parse(fut.pop());sel=null;pending=null;uidN=nextUid();changed();toast(LANG=='ar'?'إعادة':'Redo')}
 function undo(){if(!hist.length)return;fut.push(JSON.stringify(st));st=JSON.parse(hist.pop());sel=null;pending=null;uidN=nextUid();changed()}
 const nextUid=()=>Math.max(1,...st.parts.map(p=>p.uid+1),...st.wires.map(w=>(+String(w.id).replace(/\D/g,'')||0)+1));
@@ -50,8 +51,31 @@ function toast(t,ms){const e=$('toast');e.textContent=t;e.style.display='block';
 
 /* ================= rendering ================= */
 const svg=$('svg');
-let jigU=null,jigT=0;function render(){if(PCB.on){D3ON=false;if(!PCB.res)PCB.res=syncPCB(st);if(PCB.showPaths&&PCB.cfg.method=='cnc'&&!PCB.res.paths)try{gcodeIsolation(PCB.res)}catch(e){}svg.innerHTML=pcbScene(PCB.res,{view});hint();pill();return}document.body.classList.toggle('fidget',!!TH.fidget);const NH=netHi();svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,hiW:NH.w,hiK:NH.k,view,sel,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null});hint();pill()}
-let hintT=0,hintLast='';function hint(){const h=$('hint');const txt=SIM.on?t('hintSim'):pending?t('hintPend'):t('hintIdle');h.classList.toggle('act',!!pending&&!SIM.on);if(txt!==hintLast){hintLast=txt;h.textContent=txt;h.style.opacity='1';clearTimeout(hintT);if(!pending)hintT=setTimeout(()=>h.style.opacity='0',7000)}}
+let jigU=null,jigT=0;
+function updateTools(){const bu=$('bUndo'),br=$('bRedo'),bs=$('bSchem'),zp=$('zPct');
+ if(bu)bu.disabled=!hist.length;if(br)br.disabled=!fut.length;
+ if(bs)bs.classList.toggle('active',TH.id=='schem');
+ if(zp)zp.textContent=Math.round((view.s||1)*100)+'%'}
+function updateSelBar(){const sb=$('selbar');if(!sb)return;const ar=LANG=='ar';
+ if(PCB.on){sb.classList.remove('on');return}
+ if(sel&&sel.w&&!SIM.on){const w=st.wires.find(x=>x.id==sel.w);if(!w){sb.classList.remove('on');return}
+  sb.innerHTML=`<span class="sblbl">${t('wire')}</span>${WIRES.map(c=>`<button class="sw ${w.c==c[0]?'on':''}" title="${wName(c[0])}" data-sbwc="${c[0]}" style="background:${c[1]}"></button>`).join('')}<button class="btn sm" data-sba="bend">+ ${ar?'ثنية':'Bend'}</button>${w.pts&&w.pts.length?`<button class="btn sm" data-sba="clrbend">${ar?'مسح الثنيات':'Clear'}</button>`:''}<button class="btn sm" data-sba="del">🗑</button>`;
+  sb.classList.add('on');
+  sb.querySelectorAll('[data-sbwc]').forEach(b=>b.onclick=()=>{snap();w.c=b.dataset.sbwc;curWire=w.c;syncWire();changed()});
+  sb.querySelector('[data-sba=bend]').onclick=()=>addWireBend(w.id);
+  const cb=sb.querySelector('[data-sba=clrbend]');if(cb)cb.onclick=()=>{snap();delete w.pts;changed()};
+  sb.querySelector('[data-sba=del]').onclick=delSel;return}
+ const ids=selIds();if(ids.length&&!SIM.on){const p=st.parts.find(q=>q.uid==ids[0]);const lbl=ids.length>1?`${ids.length} ${ar?'قطع':'parts'}`:(p?p.label:'');
+  let extra='';if(ids.length===1&&p){if(p.type=='resistor')extra=`<select class="txt" data-sbr="1" style="width:auto;padding:2px 6px;font-size:12px;min-height:30px">${RVALS.map(v=>`<option value="${v}" ${v==(p.props&&p.props.r)?'selected':''}>${fmtR(v)}</option>`).join('')}</select>`;
+   if(p.type=='led')extra=`<select class="txt" data-sbc="1" style="width:auto;padding:2px 6px;font-size:12px;min-height:30px">${Object.keys(LEDC).map(c=>`<option ${c==(p.props&&p.props.color)?'selected':''}>${c}</option>`).join('')}</select>`}
+  sb.innerHTML=`<span class="sblbl">${esc(lbl)}</span>${extra}<button class="btn sm" data-sba="rot" title="R">⟳</button><button class="btn sm" data-sba="dup" title="Ctrl+D">⧉</button><button class="btn sm" data-sba="copy" title="Ctrl+C">📋</button><button class="btn sm" data-sba="del" title="Del">🗑</button>`;
+  sb.classList.add('on');
+  const sbr=sb.querySelector('[data-sbr]');if(sbr)sbr.onchange=()=>{snap();p.props.r=+sbr.value;changed()};
+  const sbc=sb.querySelector('[data-sbc]');if(sbc)sbc.onchange=()=>{snap();p.props.color=sbc.value;changed()};
+  sb.querySelector('[data-sba=rot]').onclick=rotSel;sb.querySelector('[data-sba=dup]').onclick=dupSel;sb.querySelector('[data-sba=copy]').onclick=copySel;sb.querySelector('[data-sba=del]').onclick=delSel;return}
+ sb.classList.remove('on')}
+function render(){if(PCB.on){D3ON=false;if(!PCB.res)PCB.res=syncPCB(st);if(PCB.showPaths&&PCB.cfg.method=='cnc'&&!PCB.res.paths)try{gcodeIsolation(PCB.res)}catch(e){}svg.innerHTML=pcbScene(PCB.res,{view});hint();pill();updateTools();updateSelBar();return}document.body.classList.toggle('fidget',!!TH.fidget);const NH=netHi();svg.innerHTML=scene(st,TH,{pid:'m',interactive:1,jig:jigU,hiW:NH.w,hiK:NH.k,view,sel,marquee,pending:SIM.on?null:pending,ptr:ptrW,sim:SIM.on?SIM.res:null,probe:SIM.on?probe:null,probe2:SIM.on?probe2:null});hint();pill();updateTools();updateSelBar()}
+let hintT=0,hintLast='';function hint(){const h=$('hint');const txt=PCB.on?(LANG=='ar'?'اسحب القطع لإعادة الترتيب · انقر مساراً لإبراز الشبكة':'Drag footprints to arrange · click a trace to highlight its net'):SIM.on?(probeArm===2?(LANG=='ar'?'اضغط طرفاً لتثبيت مسبار CH2':'Tap a pin to attach probe CH2'):t('hintSim')):pending?t('hintPend'):t('hintIdle');h.classList.toggle('act',(!!pending&&!SIM.on)||probeArm===2);if(txt!==hintLast){hintLast=txt;h.textContent=txt;h.style.opacity='1';clearTimeout(hintT);if(!pending&&!probeArm)hintT=setTimeout(()=>h.style.opacity='0',7000)}}
 function pill(){const p=$('simpill');p.style.display=SIM.on?'flex':'none';if(!SIM.on||!SIM.res)return;const ws=SIM.res.warn.filter(w=>w.lvl=='err'||w.lvl=='warn'),bad=Object.keys(SIM.dmg).length+SIM.res.warn.filter(w=>w.lvl=='err').length;
  p.className=bad?'bad':ws.length?'mid':'';$('simtxt').textContent=ws.length||bad?`${t('simulate')} · ${ws.length} ${t('problems').toLowerCase()}`:`${t('simulate')} · OK`}
 let actx=null;function pop(f=520){if(!TH.fidget)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*2.2,t+.08);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.17)}catch(e){}}
@@ -59,36 +83,89 @@ function jiggle(uid){if(!TH.fidget)return;jigU=uid;clearTimeout(jigT);jigT=setTi
 function confetti(){const s=$('stage'),cols=['#f472b6','#a78bfa','#38bdf8','#facc15','#34d399','#fb923c'];for(let i=0;i<46;i++){const c=document.createElement('i');c.className='cf';c.style.left=(20+Math.random()*60)+'%';c.style.background=cols[i%cols.length];c.style.setProperty('--dx',(Math.random()*260-130)+'px');c.style.setProperty('--r',(Math.random()*720-360)+'deg');c.style.animationDelay=(Math.random()*.25)+'s';s.appendChild(c);setTimeout(()=>c.remove(),1900)}}
 function shake(){const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}
 let fidOk=null,fidDmg=0;function fidgetAfterSim(){if(!TH.fidget||!SIM.res)return;const nd=Object.keys(SIM.dmg).length,ok=nd==0&&!SIM.res.warn.some(w=>w.lvl=='err'||w.lvl=='warn');if(nd>fidDmg){shake();pop(140)}else if(ok&&fidOk===false||ok&&fidOk===null){confetti();pop(660);setTimeout(()=>pop(880),120)}fidOk=ok;fidDmg=nd}
-/* ---- pro-tool features: net highlight (KiCad/Altium), design check (ERC), scope (Falstad/LTspice), netlist ---- */
+/* ---- pro-tool features: net highlight, ERC v2, dual-channel scope, multimeter, netlist ---- */
 function netHi(){const r={w:null,k:null};let key=null;
  if(sel&&sel.w){const w=st.wires.find(x=>x.id==sel.w);if(w)key=w.a.p+':'+w.a.i}else if(probe)key=probe;
  if(!key)return r;try{const N=netlist(st),kk=N.kinds[key]?key+'#V':key,n=N.nodeOf.get(kk);if(n==null)return r;
   r.k=new Set(N.members[n].map(m=>m.replace(/#[VG]$/,'')));r.w=new Set(st.wires.filter(w=>{const a=w.a.p+':'+w.a.i;return N.nodeOf.get(N.kinds[a]?a+'#V':a)==n}).map(w=>w.id))}catch(e){}return r}
 const PWR=/^(VCC|VIN|VDD|5V|\+5V|3V3|3\.3V|V\+|\+|VBAT|BAT\+|DC\+|IN\+|VBUS)$/i,GNDN=/^(GND|V-|V−|−|-|BAT-|DC-|IN-)$/i;
+const I2C_ADDR={oled:'0x3C',lcd1602:'0x27',sht3x:'0x44',vl53l0x:'0x29',mpu6050:'0x68',ds3231:'0x68',bmp280:'0x76',bme280:'0x76',bno055:'0x28',bh1750:'0x23',max30102:'0x57',ina219:'0x40',pca9685:'0x40',adxl345:'0x53',hmc5883l:'0x1E'};
 function checkDesign(){const out=[];if(!st.parts.length)return out;let N;try{N=netlist(st)}catch(e){return out}
  const nm=p=>p.label||PD[p.type].en,ar=LANG=='ar';
+ const pByU=new Map(st.parts.map(p=>[p.uid,p]));
+ const nodeOfPin=(u,i)=>{const k=u+':'+i;return N.nodeOf.get(N.kinds[k]?k+'#V':k)};
+ const nodeInfo=m=>{let has5v=false,has3v=false,hasGnd=false,gpio5=[],gpio3=[],res=0;
+  for(const raw of m){const k=raw.replace(/#[VG]$/,''),[u,i]=k.split(':').map(Number),p=pByU.get(u);if(!p)continue;const pn=PD[p.type].pins[i].n,tk=tok(pn);
+   if(/^(5V|\+5V|VBUS)$/i.test(tk)||p.type=='usb5v'&&tk=='+5V'||(['esp32','esp8266'].includes(p.type)&&tk=='VIN')||(p.type=='lm7805'&&/OUT/i.test(pn))||(p.type=='bench'&&+(p.props&&p.props.v!=null?p.props.v:12)>=4.5))has5v=true;
+   if(/^(3V3|3\.3V|3V3\(OUT\))$/i.test(tk))has3v=true;
+   if(GNDN.test(tk)||raw.endsWith('#G'))hasGnd=true;
+   if(p.type=='resistor'||p.type=='pca9685')res++;
+   const B=BOARDS[p.type];if(B&&B.gpio.test(tk)){if(B.logic>=4.5)gpio5.push(p);else gpio3.push(p)}}
+  return{has5v,has3v,hasGnd,gpio5,gpio3,res}};
  for(const p of st.parts){const d=PD[p.type];if(!d||d.shape=='breadboard')continue;const keys=d.pins.map((_,i)=>p.uid+':'+i),wired=keys.filter(k=>N.wired.has(k));
   if(!wired.length){out.push({lvl:'warn',uid:p.uid,txt:ar?`${nm(p)}: غير موصول بأي شيء.`:`${nm(p)} isn't connected to anything.`});continue}
   if(BOARDS[p.type]||['usb5v','bench'].includes(p.type)||['battery','supply','panel'].includes(d.shape))continue;
   const g=d.pins.map((q,i)=>[q,i]).filter(([q])=>GNDN.test(q.n)),v=d.pins.map((q,i)=>[q,i]).filter(([q])=>PWR.test(q.n));
   if(g.length&&!g.some(([q,i])=>N.wired.has(p.uid+':'+i)))out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: طرف GND غير موصول — لن يعمل.`:`${nm(p)}: its GND pin isn't connected, so it can't work.`});
-  if(v.length&&!v.some(([q,i])=>N.wired.has(p.uid+':'+i)))out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: طرف التغذية (${v[0][0].n}) غير موصول.`:`${nm(p)}: its power pin (${v[0][0].n}) isn't connected.`})}
+  if(v.length&&!v.some(([q,i])=>N.wired.has(p.uid+':'+i)))out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: طرف التغذية (${v[0][0].n}) غير موصول.`:`${nm(p)}: its power pin (${v[0][0].n}) isn't connected.`});
+  // LED without series resistor
+  if(p.type=='led'||p.type=='rgbled'){const ai=d.pins.findIndex(q=>/^(Anode|R|G|B)/.test(q.n)),ki=d.pins.findIndex(q=>/^(Cathode|GND)/.test(q.n));
+   if(ai>=0&&ki>=0){const na=nodeOfPin(p.uid,ai),nk=nodeOfPin(p.uid,ki);
+    if(na!=null&&nk!=null){const ma=nodeInfo(N.members[na]),mk=nodeInfo(N.members[nk]);
+     if((ma.has5v||ma.has3v||ma.gpio5.length||ma.gpio3.length)&&mk.hasGnd&&!ma.res&&!mk.res)
+      out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: لا توجد مقاومة على التوالي — سيحترق LED (أضف 220–330 Ω).`:`${nm(p)}: no series resistor detected — the LED can burn out. Add a 220–330 Ω resistor.`})}}}
+  // Direct motor on GPIO
+  if(['dcmotor','pump','fan5v','vibmotor','nema17'].includes(p.type)){
+   for(let i=0;i<d.pins.length;i++){const n=nodeOfPin(p.uid,i);if(n==null)continue;const inf=nodeInfo(N.members[n]);
+    if(inf.gpio3.length||inf.gpio5.length){out.push({lvl:'err',uid:p.uid,txt:ar?`${nm(p)}: موصول مباشرة بطرف GPIO — استخدم مشغل محرك أو ترانزستور لحماية اللوحة.`:`${nm(p)}: wired directly to a GPIO pin — use a driver (L298N/TB6612/A4988) or transistor.`});break}}}}
  const seen=new Set();for(const w of st.wires){const a=w.a.p+':'+w.a.i,b=w.b.p+':'+w.b.i,k=[a,b].sort().join('|');if(a==b)continue;if(seen.has(k))out.push({lvl:'info',txt:ar?'يوجد سلكان بين نفس الطرفين.':'Two wires join the same two pins — one is enough.'});seen.add(k)}
- N.members.forEach(m=>{const names=new Set();for(const k of m){const[u,i]=k.replace(/#[VG]$/,'').split(':').map(Number),p=st.parts.find(q=>q.uid==u);if(!p||!BOARDS[p.type])continue;const n=PD[p.type].pins[i].n;if(/^(5V|3V3|3\.3V)$/.test(n))names.add(n.replace('3.3V','3V3'))}
-  if(names.has('5V')&&names.has('3V3'))out.push({lvl:'err',txt:ar?'خط 5V موصول مباشرة بخط 3.3V — هذا قصر بين مصدرين.':'A 5V pin is wired straight to a 3.3V pin — that shorts two supplies together.'})});
+ // 5V/3.3V short, 5V into 3.3V GPIO, SDA/SCL short, I2C address collisions
+ const i2cNets=new Map(),sdaNets=new Set(),sclNets=new Set();
+ N.members.forEach((m,nIdx)=>{const inf=nodeInfo(m),names=new Set();
+  for(const k of m){const[u,i]=k.replace(/#[VG]$/,'').split(':').map(Number),p=pByU.get(u);if(!p)continue;const pn=PD[p.type].pins[i].n;
+   if(BOARDS[p.type]&&/^(5V|3V3|3\.3V)$/.test(pn))names.add(pn.replace('3.3V','3V3'));
+   if(/SDA/i.test(pn))sdaNets.add(nIdx);if(/SCL/i.test(pn))sclNets.add(nIdx);
+   if(I2C_ADDR[p.type]&&/SDA/i.test(pn)){const lst=i2cNets.get(nIdx)||[];if(!lst.some(x=>x.uid==p.uid))lst.push(p);i2cNets.set(nIdx,lst)}
+   if(p.type=='hcsr04'&&tok(pn)=='ECHO'&&inf.gpio3.length)out.push({lvl:'warn',uid:p.uid,txt:ar?`${nm(p)}: إشارة ECHO بجهد 5V متصلة مباشرة بلوحة 3.3V — استخدم مقسم جهد 1k/2.2k.`:`${nm(p)}: 5 V ECHO signal wired straight into a 3.3 V GPIO — add a 1k/2.2k divider.`})}
+  if(names.has('5V')&&names.has('3V3'))out.push({lvl:'err',txt:ar?'خط 5V موصول مباشرة بخط 3.3V — هذا قصر بين مصدرين.':'A 5V pin is wired straight to a 3.3V pin — that shorts two supplies together.'});
+  if(inf.gpio3.length&&(inf.has5v||inf.gpio5.length))out.push({lvl:'err',uid:inf.gpio3[0].uid,txt:ar?`${nm(inf.gpio3[0])}: إشارة أو جهد 5V متصل مباشرة بطرف GPIO بجهد 3.3V.`:`${nm(inf.gpio3[0])}: 5 V rail or 5 V GPIO wired directly to a 3.3 V GPIO pin.`})});
+ for(const nIdx of sdaNets)if(sclNets.has(nIdx))out.push({lvl:'err',txt:ar?'طرفا I2C SDA وSCL موصولان معاً — سيتعطل الناقل.':'I2C SDA and SCL are shorted together — the bus cannot work.'});
+ for(const[,list]of i2cNets){const byAddr={};for(const p of list){const a=I2C_ADDR[p.type];(byAddr[a]=byAddr[a]||[]).push(p)}
+  for(const[addr,ps]of Object.entries(byAddr))if(ps.length>1)out.push({lvl:'warn',uid:ps[0].uid,txt:ar?`تعارض عنوان I2C (${addr}): ${ps.map(nm).join(' و ')}. غيّر عنوان أحدها.`:`I2C address conflict (${addr}): ${ps.map(nm).join(' & ')} share the default address — change an ADR/AD0 jumper.`})}
  return out}
 function checkHTML(){const L=checkDesign(),ar=LANG=='ar';const ic={err:'⛔',warn:'⚠️',info:'ℹ️'};
- return`<div class="box"><h3>${ar?'فحص التصميم (مثل ERC في KiCad)':'Design check (like KiCad\'s ERC)'}</h3>${L.length?L.map(x=>`<div class="warn ${x.lvl}" ${x.uid!=null?`data-sel="${x.uid}" style="cursor:pointer"`:''}>${ic[x.lvl]} ${esc(x.txt)}</div>`).join(''):`<p class="muted">✓ ${ar?'لا توجد مشاكل في التوصيل.':'No wiring problems found.'}</p>`}</div>`}
-const scope={key:null,pts:[],tm:0};
-function scopeTick(){if(!SIM.on||!probe){scope.key=null;return}if(scope.key!=probe){scope.key=probe;scope.pts=[]}const v=pinVolt(probe);scope.pts.push(v==null?NaN:v);if(scope.pts.length>160)scope.pts.shift();drawScope()}
-function drawScope(){const c=$('scopeC');if(!c)return;const dpr=window.devicePixelRatio||1,W=c.clientWidth,H=120;if(c.width!=W*dpr){c.width=W*dpr;c.height=H*dpr}const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
- g.fillStyle='#07140c';g.fillRect(0,0,W,H);g.strokeStyle='rgba(60,255,140,.15)';g.lineWidth=1;for(let x=0;x<W;x+=W/10){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=H/4){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
- const P=scope.pts.filter(v=>!isNaN(v));const top=Math.max(5.5,...P,0)*1.05,bot=Math.min(0,...P);const Y=v=>H-6-(v-bot)/(top-bot)*(H-12);
- g.strokeStyle='#3cff8c';g.lineWidth=2;g.beginPath();scope.pts.forEach((v,i)=>{const x=W-(scope.pts.length-1-i)*(W/159);if(isNaN(v))return;i?g.lineTo(x,Y(v)):g.moveTo(x,Y(v))});g.stroke();
- g.fillStyle='#b6ffd2';g.font='11px system-ui';g.fillText(top.toFixed(1)+' V',4,12);g.fillText('0 V',4,H-4);const last=scope.pts[scope.pts.length-1];const lab=$('scopeV');if(lab)lab.textContent=last==null||isNaN(last)?'—':last.toFixed(2)+' V'}
-setInterval(scopeTick,200);
-function scopeHTML(){const ar=LANG=='ar';if(!probe)return`<div class="box"><h3>${ar?'راسم الإشارة':'Scope'}</h3><p class="muted">${ar?'اضغط على أي طرف لترى جهده عبر الزمن (مثل Falstad و LTspice).':'Tap any pin to watch its voltage over time, like the scope in Falstad or LTspice. Press buttons or move sliders and watch it change.'}</p></div>`;
- const[u,i]=probe.split(':').map(Number),p=st.parts.find(q=>q.uid==u);return`<div class="box"><h3>${ar?'راسم الإشارة':'Scope'} · ${esc(p?(p.label||PD[p.type].en)+' — '+PD[p.type].pins[i].n:'')} <b id="scopeV" style="float:right;color:#3cff8c"></b></h3><canvas id="scopeC" style="width:100%;height:120px;border-radius:8px;display:block"></canvas></div>`}
+ return`<div class="box"><h3>${ar?'فحص التصميم (ERC v2)':'Design check (ERC v2)'}</h3>${L.length?L.map(x=>`<div class="warn ${x.lvl}" ${x.uid!=null?`data-sel="${x.uid}" style="cursor:pointer"`:''}>${ic[x.lvl]} ${esc(x.txt)}</div>`).join(''):`<p class="muted">✓ ${ar?'لا توجد مشاكل في التوصيل.':'No wiring or I2C problems found.'}</p>`}</div>`}
+const scope={key:null,key2:null,pts:[],pts2:[],paused:false};
+function scopeTick(){if(!SIM.on||(!probe&&!probe2)||scope.paused)return;
+ if(scope.key!==probe){scope.key=probe;scope.pts=[]}if(scope.key2!==probe2){scope.key2=probe2;scope.pts2=[]}
+ if(probe){const v=pinVolt(probe);scope.pts.push(v==null?NaN:v);if(scope.pts.length>160)scope.pts.shift()}
+ if(probe2){const v2=pinVolt(probe2);scope.pts2.push(v2==null?NaN:v2);if(scope.pts2.length>160)scope.pts2.shift()}
+ drawScope()}
+function drawScope(){const c=$('scopeC');if(!c)return;const dpr=window.devicePixelRatio||1,W=c.clientWidth,H=132;if(!W)return;if(c.width!=W*dpr||c.height!=H*dpr){c.width=W*dpr;c.height=H*dpr}const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle='#06120c';g.fillRect(0,0,W,H);g.strokeStyle='rgba(56,189,248,.12)';g.lineWidth=1;for(let x=0;x<W;x+=W/10){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=H/4){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const P1=scope.pts.filter(v=>!isNaN(v)),P2=scope.pts2.filter(v=>!isNaN(v)),all=P1.concat(P2);
+ const top=Math.max(5.5,...all,0)*1.08,bot=Math.min(0,...all);const Y=v=>H-8-(v-bot)/(Math.max(top-bot,.1))*(H-16);
+ const trace=(arr,col)=>{if(!arr.length)return;g.strokeStyle=col;g.lineWidth=2;g.beginPath();let started=false;arr.forEach((v,i)=>{if(isNaN(v)){started=false;return}const x=W-(arr.length-1-i)*(W/159);if(!started){g.moveTo(x,Y(v));started=true}else g.lineTo(x,Y(v))});g.stroke()};
+ trace(scope.pts,'#38bdf8');trace(scope.pts2,'#f28c28');
+ g.fillStyle='#94a3b8';g.font='10.5px ui-monospace,monospace';g.fillText(top.toFixed(1)+' V',5,12);g.fillText(bot.toFixed(1)+' V',5,H-4);
+ const fmt=v=>v==null||isNaN(v)?'—':v.toFixed(2)+' V';
+ const stEl=$('scopeStat');if(stEl){const s=[];if(P1.length){const mn=Math.min(...P1),mx=Math.max(...P1);s.push(`<span><b class="c1">CH1</b> ${fmt(P1[P1.length-1])} · min ${mn.toFixed(2)} · max ${mx.toFixed(2)}</span>`)}if(P2.length){const mn=Math.min(...P2),mx=Math.max(...P2);s.push(`<span><b class="c2">CH2</b> ${fmt(P2[P2.length-1])} · min ${mn.toFixed(2)} · max ${mx.toFixed(2)}</span>`)}stEl.innerHTML=s.join('')}}
+setInterval(scopeTick,150);
+function dmmData(){const r=SIM.res;if(!r||(!probe&&!probe2))return{txt:'—',v1:null,v2:null,ia:0,cont:false,sub:''};
+ const v1=probe?pinVolt(probe):null,v2=probe2?pinVolt(probe2):null;
+ const dv=(v1!=null&&v2!=null)?(v1-v2):v1!=null?v1:v2;
+ const kk=probe&&(r.net.kinds[probe]?probe+'#V':probe),ia=kk?(r.pinOut[kk]||0):0;
+ let cont=false;if(probe&&probe2){const k1=r.net.kinds[probe]?probe+'#V':probe,k2=r.net.kinds[probe2]?probe2+'#V':probe2;const n1=r.net.nodeOf.get(k1),n2=r.net.nodeOf.get(k2);cont=n1!=null&&n1===n2}
+ const lbl=k=>{if(!k)return'GND';const[u,i]=k.split(':').map(Number),p=st.parts.find(q=>q.uid==u);return p?`${p.label}.${PD[p.type].pins[i].n}`:k};
+ return{txt:dv==null?'OPEN':(dv>=0?'':'−')+Math.abs(dv).toFixed(2)+' V',v1,v2,ia,cont,sub:`${lbl(probe)} → ${lbl(probe2)}`}}
+function updateDMM(){const m=dmmData(),dv=$('dmmV'),di=$('dmmI'),dc=$('dmmC'),ds=$('dmmS');
+ if(dv)dv.textContent=m.txt;if(di)di.textContent=Math.abs(m.ia)>=1?Math.abs(m.ia).toFixed(2)+' A':(Math.abs(m.ia)*1000).toFixed(1)+' mA';
+ if(dc)dc.textContent=probe&&probe2?(m.cont?(LANG=='ar'?'متصل':'CONT ✓'):(LANG=='ar'?'مفتوح':'OPEN')):'—';if(ds)ds.textContent=m.sub}
+function dmmHTML(){const ar=LANG=='ar',m=dmmData();
+ return`<div class="box"><h3>${ar?'المقياس الرقمي (DMM)':'Multimeter (DMM)'}</h3><div class="dmm"><div class="dmm-main"><strong id="dmmV">${m.txt}</strong><div class="row" style="gap:4px"><button class="btn sm ${probeArm===2?'active':''}" id="armCh2">${probeArm===2?(ar?'اختر طرف CH2…':'Pick CH2…'):(ar?'تعيين CH2':'Set CH2')}</button>${probe||probe2?`<button class="btn sm" id="clrPrb">${ar?'مسح':'Clear'}</button>`:''}</div></div><div class="muted" id="dmmS" style="font-size:11.5px">${esc(m.sub||(ar?'اضغط طرفاً لـ CH1 · Shift+ضغط لـ CH2':'Tap a pin for CH1 · Shift+click for CH2'))}</div><div class="dmm-meta"><span>I(CH1): <b id="dmmI">${Math.abs(m.ia)>=1?Math.abs(m.ia).toFixed(2)+' A':(Math.abs(m.ia)*1000).toFixed(1)+' mA'}</b></span><span>${ar?'الاستمرارية':'Continuity'}: <b id="dmmC">${probe&&probe2?(m.cont?(ar?'متصل':'CONT ✓'):(ar?'مفتوح':'OPEN')):'—'}</b></span></div></div></div>`}
+function scopeHTML(){const ar=LANG=='ar';
+ if(!probe&&!probe2)return`<div class="box"><h3>${ar?'راسم الإشارة (قناتان)':'Scope (2-channel)'}</h3><p class="muted" style="margin:4px 0 0">${ar?'اضغط على أي طرف لرسم CH1، أو Shift+ضغط لإضافة CH2.':'Tap any pin to plot CH1 (cyan), or Shift+click a second pin for CH2 (amber). Try Pulse mode on a GPIO to watch waveforms live.'}</p></div>`;
+ return`<div class="box"><div class="scope-head"><h3 style="margin:0">${ar?'راسم الإشارة':'Scope'}</h3><div class="row" style="gap:4px"><button class="btn sm ${scope.paused?'active':''}" id="scPause">${scope.paused?(ar?'تشغيل':'Resume'):(ar?'إيقاف':'Pause')}</button><button class="btn sm" id="scClr">${ar?'مسح':'Clear'}</button></div></div><canvas id="scopeC" style="width:100%;height:132px;border-radius:8px;display:block"></canvas><div class="scope-stat" id="scopeStat"></div></div>`}
 function netlistText(){const N=netlist(st),lines=['(export (version "E") (design (source "CircuitCraft") (tool "CircuitCraft"))','  (nets'];let code=0;
  N.members.forEach(m=>{const real=m.filter(k=>{const[u]=k.split(':').map(Number),p=st.parts.find(q=>q.uid==u);return p&&PD[p.type].shape!='breadboard'});if(real.length<2)return;code++;
   const pins=real.map(k=>{const sfx=k.endsWith('#G')?' (GND)':k.endsWith('#V')?' (V+)':'';const[u,i]=k.replace(/#[VG]$/,'').split(':').map(Number),p=st.parts.find(q=>q.uid==u);return{ref:(p.label||PD[p.type].en),pin:PD[p.type].pins[i].n+sfx}});
@@ -96,12 +173,12 @@ function netlistText(){const N=netlist(st),lines=['(export (version "E") (design
   lines.push(`    (net (code "${code}") (name "${nm}")`);pins.forEach(x=>lines.push(`      (node (ref "${x.ref.replace(/"/g,"'")}") (pin "${x.pin.replace(/"/g,"'")}"))`));lines.push('    )')});
  lines.push('  )',')');return lines.join('\n')}
 let lastStyle=null;function toggleSchem(){if(TH.id=='schem'){setStyle(lastStyle||'photo')}else{lastStyle=TH.id;setStyle('schem')}toast(TH.id=='schem'?(LANG=='ar'?'عرض المخطط':'Schematic view'):(LANG=='ar'?'العرض الواقعي':'Breadboard view'))}
-function openHelp(){const ar=LANG=='ar';const K=[['Space',ar?'تشغيل/إيقاف المحاكاة':'Start / stop simulation'],['R',ar?'تدوير القطعة':'Rotate part'],['Del',ar?'حذف':'Delete'],['Ctrl+D',ar?'نسخ القطعة':'Duplicate part'],['Ctrl+Z',ar?'تراجع':'Undo'],['Ctrl+Y / Ctrl+Shift+Z',ar?'إعادة':'Redo'],['← ↑ → ↓',ar?'تحريك القطعة (Shift = أسرع)':'Nudge part (Shift = bigger steps)'],['/',ar?'البحث عن قطعة':'Search parts'],['F',ar?'ملاءمة الشاشة':'Fit to screen'],['V',ar?'التبديل بين المخطط والعرض الواقعي':'Switch schematic ↔ breadboard view'],['E',ar?'فحص التصميم':'Design check'],['+ / −','Zoom'],['Esc',ar?'إلغاء':'Cancel']];
- const F=[['KiCad · Altium',ar?'إبراز الشبكة: اختر سلكًا فتضيء كل الأسلاك والأطراف المتصلة به.':'Net highlight — pick a wire and every wire and pin on the same net lights up.'],['KiCad (ERC)',ar?'فحص التصميم قبل المحاكاة: أطراف GND/التغذية غير الموصولة، قطع معزولة، قصر 5V مع 3.3V.':'Design check before you simulate: unconnected GND/power pins, loose parts, 5V tied to 3.3V.'],['KiCad',ar?'تصدير قائمة الشبكات (Netlist) واختصارات لوحة المفاتيح.':'Netlist export and keyboard shortcuts.'],['Altium · KiCad · EasyEDA',ar?'عرض ثلاثي الأبعاد للقطع (مُصيَّر في Blender).':'3D view of your parts (rendered in Blender).'],['Falstad · LTspice · Tinkercad',ar?'راسم إشارة يعرض جهد أي طرف مع الزمن، وتدفق تيار متحرك.':'A scope that plots any pin\'s voltage over time, plus animated current flow.'],['Fritzing',ar?'عرض لوح التجارب وعرض المخطط لنفس الدائرة (زر V).':'Breadboard view and schematic view of the same circuit (press V).'],['EasyEDA',ar?'أسعار القطع من المتاجر وإجمالي التكلفة.':'Part prices from real shops with a total cost.'],['Tinkercad · Wokwi · circuito.io',ar?'محاكاة في المتصفح، كود جاهز، روابط مشاركة.':'Browser simulation, starter code, share links.']];
- const X=[ar?'مجاني بالكامل — Altium يكلّف آلاف الدولارات سنويًا.':'Free — Altium costs thousands of dollars a year.',ar?'بدون تثبيت — يعمل على الهاتف.':'No install — works on a phone.',ar?'سهل للمبتدئين — المستخدمون يشتكون من صعوبة KiCad وAltium.':'Beginner-friendly — users often complain KiCad and Altium are hard to learn.',ar?'يحذّرك قبل أن تحرق القطعة.':'Warns you before you burn a part.'];
+function openHelp(){const ar=LANG=='ar';const K=[['Space',ar?'تشغيل/إيقاف المحاكاة':'Start / stop simulation'],['R',ar?'تدوير القطعة':'Rotate part'],['Del',ar?'حذف':'Delete'],['Ctrl+A',ar?'تحديد الكل':'Select all parts'],['Ctrl+C / Ctrl+V',ar?'نسخ ولصق':'Copy / paste selection'],['Ctrl+D',ar?'نسخ القطعة':'Duplicate part'],['Ctrl+Z / Ctrl+Y',ar?'تراجع / إعادة':'Undo / redo'],['Shift+Click / Drag',ar?'تحديد متعدد أو مسبار CH2':'Multi-select, marquee box, or CH2 probe'],['Double-click wire',ar?'إضافة ثنية للسلك':'Add / move wire bend'],['Alt+Drag',ar?'تعطيل الالتقاط بلوح التجارب':'Bypass breadboard magnetic snap'],['← ↑ → ↓',ar?'تحريك القطعة (Shift = أسرع)':'Nudge part (Shift = bigger steps)'],['/',ar?'البحث عن قطعة':'Search parts'],['F',ar?'ملاءمة الشاشة':'Fit to screen'],['V',ar?'التبديل بين المخطط والعرض الواقعي':'Switch schematic ↔ breadboard view'],['E',ar?'فحص التصميم':'Design check'],['+ / −','Zoom'],['Esc',ar?'إلغاء':'Cancel']];
+ const F=[['KiCad · Altium',ar?'إبراز الشبكة، فحص ERC v2 (كشف تعارض I2C وغياب المقاومات وحماية 3.3V)، تصدير Netlist وGerber بنصوص حقيقية.':'Net highlight, ERC v2 (resistors, 3.3V safety, I2C address collisions), netlist & Gerber silkscreen text.'],['Falstad · LTspice',ar?'وضع النبض (Pulse)، راسم إشارة بقناتين (CH1/CH2) ومقياس رقمي DMM.':'Pulse/clock GPIO mode, 2-channel scope (CH1/CH2), and differential multimeter (DMM).'],['Altium · EasyEDA',ar?'عرض ثلاثي الأبعاد للقطع (Blender)، معاينة اللوحة وأسعار المتاجر.':'3D view rendered in Blender, live PCB drag ratsnest, and real shop prices.'],['Fritzing · Tinkercad',ar?'التقاط تلقائي للوح التجارب وسحب مرتبط للقطع، ثنيات الأسلاك وتقارير المختبر.':'Magnetic breadboard snap, linked board drag, wire bends, multi-project save, and printable lab reports.']];
+ const X=[ar?'مجاني بالكامل — يعمل في المتصفح دون تثبيت.':'Free — runs in your browser with no install.',ar?'سهل للمبتدئين ومتاح بالعربية والإنجليزية.':'Beginner-friendly in English and Arabic.',ar?'يحذّرك قبل أن تحرق القطعة أو تربك ناقل I2C.':'Warns you before burning parts or colliding I2C addresses.'];
  $('hbody').innerHTML=`<h4>${ar?'اختصارات لوحة المفاتيح':'Keyboard shortcuts'}</h4><table class="tbl">${K.map(([k,v])=>`<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`).join('')}</table>
  <h4>${ar?'أفضل ما في البرامج الاحترافية — موجود هنا':'Best ideas from pro tools — built in'}</h4><table class="tbl">${F.map(([k,v])=>`<tr><td><b>${k}</b></td><td>${v}</td></tr>`).join('')}</table>
- <h4>${ar?'وما تجنّبناه من عيوبها':'…without their usual complaints'}</h4><ul>${X.map(x=>`<li>${x}</li>`).join('')}</ul>`;$('hmodal').classList.add('on')}
+ <h4>${ar?'…ولماذا هو مناسب للطلاب':'…built for students'}</h4><ul>${X.map(x=>`<li>${x}</li>`).join('')}</ul>`;$('hmodal').classList.add('on')}
 /* ---- Make (PCB / CNC) panel ---- */
 try{Object.assign(PCB.cfg,JSON.parse(localStorage.getItem('cc2_pcb')||'{}'))}catch(e){}
 function savePcbCfg(){try{localStorage.setItem('cc2_pcb',JSON.stringify(PCB.cfg))}catch(e){}}
@@ -116,7 +193,9 @@ function renderMake(){const el=$('p-make');if(!el)return;const ar=LANG=='ar',C=P
  ${R.air.length?`<div class="warn warn">🟨 ${ar?`${R.air.length} وصلة لم تجد مسارًا — ستحتاج سلك قفز (J) أو جرّب طبقتين أو حرّك القطع.`:`${R.air.length} connection${R.air.length>1?'s':''} couldn't be routed — solder a jumper wire (yellow J), switch to 2 layers, or move parts apart.`}</div>`:`<div class="warn info">✅ ${ar?'تم توصيل كل المسارات.':'Every connection is routed.'}</div>`}
  ${R.offboard.length?`<p class="muted" style="margin:8px 0 0">${ar?'تتصل بموصلات على اللوحة:':'Connect with headers on the board:'} ${R.offboard.map(esc).join(' · ')}</p>`:''}
  <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn" id="mkPlace">↻ ${ar?'مثل التصميم':'Like my design'}</button><button class="btn" id="mkPack">▦ ${ar?'ترتيب مضغوط':'Pack tight'}</button><button class="btn" id="mkRot" ${sf?'':'disabled'}>⟳ ${ar?'تدوير':'Rotate'} ${sf?esc(sf.ref):''}</button><button class="btn" id="mkFit">⤢ ${ar?'ملاءمة':'Fit'}</button></div>
- <p class="muted" style="margin:8px 0 0;font-size:12.5px">${ar?'اسحب القطع لترتيبها — يُعاد التوصيل تلقائيًا. عُد إلى «تصميم» وأي تعديل يُنقل هنا تلقائيًا.':'Drag parts to arrange them — traces re-route automatically. Go back to Design any time; your changes transfer here automatically.'}</p></div>
+ <div class="lchecks"><label><input type="checkbox" data-pl="top" ${PCB.layers.top?'checked':''}> ${ar?'نحاس علوي':'Top Cu'}</label><label><input type="checkbox" data-pl="bot" ${PCB.layers.bot?'checked':''}> ${ar?'نحاس سفلي':'Bottom Cu'}</label><label><input type="checkbox" data-pl="silk" ${PCB.layers.silk?'checked':''}> ${ar?'الطباعة':'Silkscreen'}</label><label><input type="checkbox" data-pl="air" ${PCB.layers.air?'checked':''}> ${ar?'القفزات':'Jumpers'}</label></div>
+ ${Object.keys(R.names||{}).length?`<div class="row" style="gap:4px;margin-top:4px">${Object.entries(R.names).map(([n,nm])=>`<button class="netpill ${PCB.hiNet==+n?'on':''}" data-hinet="${n}">${esc(nm)}</button>`).join('')}${PCB.hiNet!=null?`<button class="netpill" data-hinet="-1">✕</button>`:''}</div>`:''}
+ <p class="muted" style="margin:8px 0 0;font-size:12.5px">${ar?'اسحب القطع لترتيبها — تُعرض خطوط التوصيل مباشرة ثم يُعاد التوصيل تلقائيًا.':'Drag parts to arrange them — live airwires follow your drag and traces re-route on release.'}</p></div>
  <div class="box"><h3>${ar?'طريقة التصنيع':'How will you make it?'}</h3><div class="segm">${M.map(([k,l])=>`<button data-m="${k}" class="${C.method==k?'on':''}">${l}</button>`).join('')}</div>
  ${num('trace',ar?'عرض المسار':'Trace width','mm',.1,.3,3)}${num('clear',ar?'المسافة الآمنة':'Clearance','mm',.05,.15,2)}${num('pad',ar?'قطر الوسادة':'Pad size','mm',.1,1.2,3.5)}${num('margin',ar?'هامش اللوحة':'Board margin','mm',.5,1,15)}</div>
  ${C.method=='cnc'?`<div class="box"><h3>${ar?'إعدادات CNC':'CNC settings'}</h3>
@@ -130,6 +209,8 @@ function renderMake(){const el=$('p-make');if(!el)return;const ar=LANG=='ar',C=P
  <button class="btn wide" id="dlP">⬇ ${ar?'صورة اللوحة':'Board image'} (SVG)</button>
  <details class="muted" style="margin-top:8px;font-size:12.5px"><summary>${ar?'كيف أستخدم هذه الملفات؟':'How do I use these files?'}</summary>${C.method=='cnc'?(ar?'<ol><li>ثبّت لوحة نحاس على الآلة واضبط نقطة الصفر X/Y في الزاوية السفلية اليسرى، وZ على سطح النحاس (يُفضّل استخدام auto-level في Candle أو bCNC).</li><li>شغّل ملف isolation.nc برأس V.</li><li>بدّل اللقمة وشغّل ملفات drill_*.nc.</li><li>شغّل outline.nc بلقمة القص — تبقى 4 نتوءات تمسك اللوحة.</li><li>البس نظارة واقية واستخدم شفط الغبار — غبار FR4 مضر.</li></ol>':'<ol><li>Fix copper-clad board to the bed. Zero X/Y at the lower-left corner and Z on the copper (auto-levelling in Candle or bCNC helps a lot).</li><li>Run <b>isolation.nc</b> with the V-bit.</li><li>Change bit and run the <b>drill_*.nc</b> files.</li><li>Run <b>outline.nc</b> with the end mill — 4 small tabs hold the board; snap it out after.</li><li>Wear eye protection and use dust extraction: FR4 dust is harmful.</li></ol>'):C.method=='fab'?(ar?'ارفع ملف الـ zip كما هو في موقع JLCPCB أو PCBWay — سيعرض معاينة اللوحة والسعر.':'Upload the zip as-is on JLCPCB or PCBWay — they show a preview and price. 5 boards of this size are usually a few dollars plus shipping.'):(ar?'اطبع الملف بالحجم الفعلي (100%) على طابعة ليزر بورق لامع، اكوِه على النحاس، ثم احفره بكلوريد الحديد مع القفازات والنظارة.':'Print at 100% on a laser printer onto glossy paper, iron it onto clean copper, then etch (ferric chloride — gloves and goggles). Drill with the drill G-code or by hand.')}</details></div>`;
  el.querySelectorAll('.segm [data-m]').forEach(b=>b.onclick=()=>{C.method=b.dataset.m;savePcbCfg();PCB.res=syncPCB(st);render();renderMake()});
+ el.querySelectorAll('[data-pl]').forEach(cb=>cb.onchange=()=>{PCB.layers[cb.dataset.pl]=cb.checked;render()});
+ el.querySelectorAll('[data-hinet]').forEach(b=>b.onclick=()=>{const n=+b.dataset.hinet;PCB.hiNet=(n<0||PCB.hiNet===n)?null:n;render();renderMake()});
  el.querySelectorAll('input[data-k]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(!isNaN(v)){C[i.dataset.k]=v;savePcbCfg();if(['trace','clear','pad','margin'].includes(i.dataset.k))PCB.res=syncPCB(st);if(PCB.showPaths)gcodeIsolation(PCB.res);render();renderMake()}});
  $('mkPlace').onclick=()=>{snap();PCB.res=syncPCB(st,true);fit();renderMake()};$('mkPack').onclick=()=>{snap();PCB.res=syncPCB(st,true,true);fit();renderMake()};$('mkFit').onclick=fit;$('mkRot').onclick=rotFp;
  if($('mkMir'))$('mkMir').onchange=e=>{C.mirror=e.target.checked;savePcbCfg();if(PCB.showPaths)gcodeIsolation(PCB.res);render()};
@@ -151,41 +232,91 @@ function zoomAt(f,cx,cy){const r=svg.getBoundingClientRect();if(cx==null){cx=r.l
 window.addPart=(type,x,y,label,rot)=>{const d=PD[type];if(x==null){const r=svg.getBoundingClientRect(),c=s2w(r.left+r.width/2,r.top+r.height/2);x=Math.round((c.x-d.w/2+(Math.random()*60-30))/10)*10;y=Math.round((c.y-d.h/2+(Math.random()*60-30))/10)*10}
  const p={uid:uidN++,type,x,y,rot:rot||0,label:label||d.en,props:Object.assign({},PROPS[type]||{})};st.parts.push(p);return p};
 window.addWire=(a,b,c)=>{const w={id:'w'+(uidN++),a,b,c:c||curWire};st.wires.push(w);return w};
-function delSel(){if(PCB.on||!sel)return;snap();if(sel.p!=null){st.wires=st.wires.filter(w=>w.a.p!=sel.p&&w.b.p!=sel.p);st.parts=st.parts.filter(p=>p.uid!=sel.p);delete SIM.dmg[sel.p]}else if(sel.w){st.wires=st.wires.filter(w=>w.id!=sel.w)}sel=null;changed()}
-function rotSel(){if(PCB.on)return rotFp();if(!sel||sel.p==null)return;snap();const p=st.parts.find(q=>q.uid==sel.p);p.rot=((p.rot||0)+90)%360;changed()}
-function dupSel(){if(!sel||sel.p==null)return;snap();const p=st.parts.find(q=>q.uid==sel.p);const n=addPart(p.type,p.x+30,p.y+30,p.label,p.rot);n.props=JSON.parse(JSON.stringify(p.props||{}));sel={p:n.uid};changed()}
+function delSel(){if(PCB.on||!sel)return;snap();const ids=selIds();if(ids.length){const rm=new Set(ids);st.wires=st.wires.filter(w=>!rm.has(w.a.p)&&!rm.has(w.b.p));st.parts=st.parts.filter(p=>!rm.has(p.uid));ids.forEach(u=>delete SIM.dmg[u])}else if(sel.w){st.wires=st.wires.filter(w=>w.id!=sel.w)}sel=null;changed()}
+function rotSel(){if(PCB.on)return rotFp();const ids=selIds();if(!ids.length)return;snap();for(const uid of ids){const p=st.parts.find(q=>q.uid==uid);if(p)p.rot=((p.rot||0)+90)%360}changed()}
+function dupSel(){const ids=selIds();if(!ids.length)return;copySel();pasteSel()}
+function copySel(){const ids=selIds();if(!ids.length)return;const sset=new Set(ids);clipBuf={parts:st.parts.filter(p=>sset.has(p.uid)).map(p=>JSON.parse(JSON.stringify(p))),wires:st.wires.filter(w=>sset.has(w.a.p)&&sset.has(w.b.p)).map(w=>JSON.parse(JSON.stringify(w)))};toast(LANG=='ar'?`تم نسخ ${clipBuf.parts.length} قطع`:`Copied ${clipBuf.parts.length} part${clipBuf.parts.length>1?'s':''}`)}
+function pasteSel(){if(!clipBuf||!clipBuf.parts.length)return;snap();const map=new Map(),nids=[];
+ for(const p of clipBuf.parts){const np=addPart(p.type,p.x+30,p.y+30,p.label,p.rot);np.props=JSON.parse(JSON.stringify(p.props||{}));map.set(p.uid,np.uid);nids.push(np.uid)}
+ for(const w of clipBuf.wires){const na=map.get(w.a.p),nb=map.get(w.b.p);if(na!=null&&nb!=null){const nw=addWire({p:na,i:w.a.i},{p:nb,i:w.b.i},w.c);if(w.pts)nw.pts=w.pts.map(q=>({x:q.x+30,y:q.y+30}))}}
+ sel={p:nids[0],ps:nids};changed();toast(LANG=='ar'?`تم لصق ${nids.length} قطع`:`Pasted ${nids.length} part${nids.length>1?'s':''}`)}
+function addWireBend(wid,pt){const w=st.wires.find(x=>x.id==wid);if(!w)return;const pa=st.parts.find(p=>p.uid==w.a.p),pb=st.parts.find(p=>p.uid==w.b.p);if(!pa||!pb)return;
+ snap();w.pts=w.pts||[];if(!pt){const A=pinW(pa,w.a.i),B=pinW(pb,w.b.i);pt={x:Math.round((A.x+B.x)/2/5)*5,y:Math.round((A.y+B.y)/2/5)*5}}
+ else pt={x:Math.round(pt.x/5)*5,y:Math.round(pt.y/5)*5};w.pts.push(pt);changed()}
+function snapToBreadboard(part,x,y){const d=PD[part.type];if(!d||d.shape=='breadboard')return[x,y];
+ const bbs=st.parts.filter(q=>PD[q.type]&&PD[q.type].shape=='breadboard');if(!bbs.length)return[x,y];
+ const holes=[];for(const b of bbs)PD[b.type].pins.forEach((_,i)=>holes.push(pinW(b,i)));
+ let best=null,bd=6.5;const tmp={...part,x,y};
+ d.pins.forEach((_,i)=>{const P=pinW(tmp,i);for(const h of holes){const dd=Math.hypot(P.x-h.x,P.y-h.y);if(dd<bd){bd=dd;best=[x+(h.x-P.x),y+(h.y-P.y)]}}});
+ return best||[x,y]}
+function updatePinHud(pinEl){const hud=$('pinhud');if(!hud)return;
+ if(!pinEl||PCB.on){hud.classList.remove('on');return}
+ const key=pinEl.dataset.pin,[u,i]=key.split(':').map(Number),p=st.parts.find(q=>q.uid==u);if(!p){hud.classList.remove('on');return}
+ const d=PD[p.type],pn=d.pins[i].n,B=BOARDS[p.type],M=MODS[p.type];
+ let info=B?`${B.logic} V logic`:M?`${M.min}–${M.max} V`:SERVO[p.type]?`${SERVO[p.type].min}–${SERVO[p.type].max} V`:'';
+ if(SIM.on&&SIM.res){const v=pinVolt(key),ia=SIM.res.pinOut[SIM.res.net.kinds[key]?key+'#V':key]||0;
+  info=(v==null?'NC':v.toFixed(2)+' V')+(Math.abs(ia)>1e-5?` · ${(Math.abs(ia)*1000).toFixed(1)} mA`:'')}
+ hud.innerHTML=`<b>${esc(p.label||d.en)}</b><span>${esc(pn)}</span>${info?`<em>${esc(info)}</em>`:''}`;hud.classList.add('on')}
 
 /* ================= pointer ================= */
-const ptrs=new Map();let drag=null,pan=null,pinch=null;
+const ptrs=new Map();let drag=null,pan=null,pinch=null,wptDrag=null,marqStart=null;
 svg.addEventListener('pointerdown',e=>{
- svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});closeMenu();
- if(ptrs.size==2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};drag=null;pan=null;return}
- const tg=e.target,pinEl=tg.closest&&tg.closest('[data-pin]'),wEl=tg.closest&&tg.closest('[data-wire]'),pEl=tg.closest&&tg.closest('[data-part]');
+ svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});closeMenu();if($('wpal'))$('wpal').classList.remove('on');
+ if(ptrs.size==2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:view.s};drag=null;pan=null;marqStart=null;return}
+ const tg=e.target,wptEl=tg.closest&&tg.closest('[data-wpt]'),pinEl=tg.closest&&tg.closest('[data-pin]'),wEl=tg.closest&&tg.closest('[data-wire]'),pEl=tg.closest&&tg.closest('[data-part]');
+ if(wptEl&&!SIM.on){const[wid,idx]=wptEl.dataset.wpt.split(':');snap();wptDrag={wid,idx:+idx};return}
  if(pinEl){const key=pinEl.dataset.pin,[pu,pi]=key.split(':').map(Number);
-  if(SIM.on){probe=probe===key?null:key;sel={p:pu};render();renderInsp();renderSim();return}
+  if(SIM.on){
+   if(e.shiftKey||probeArm===2){probe2=probe2===key?null:key;probeArm=0;scope.key2=probe2;scope.pts2=[]}
+   else{probe=probe===key?null:key;scope.key=probe;scope.pts=[];sel={p:pu}}
+   render();renderInsp();renderSim();return}
   if(!pending){pending={p:pu,i:pi};ptrW=s2w(e.clientX,e.clientY);sel={p:pu};render();renderInsp();return}
   if(pending.p==pu&&pending.i==pi){pending=null;render();return}
   snap();const w=addWire(pending,{p:pu,i:pi});pending=null;sel={w:w.id};changed();return}
  if(wEl&&!SIM.on){sel={w:wEl.dataset.wire};pending=null;render();renderInsp();openTab('insp',1);return}
- if(pEl){const uid=+pEl.dataset.part,p=st.parts.find(q=>q.uid==uid),w=s2w(e.clientX,e.clientY);sel={p:uid};probe=null;drag={p,ox:w.x-p.x,oy:w.y-p.y,moved:false,sx:e.clientX,sy:e.clientY};render();renderInsp();return}
- pending=null;probe=null;sel=null;pan={x:e.clientX,y:e.clientY,tx:view.tx,ty:view.ty};render();renderInsp();
+ if(pEl){const uid=+pEl.dataset.part,p=st.parts.find(q=>q.uid==uid),w=s2w(e.clientX,e.clientY);
+  if(e.shiftKey&&!SIM.on){const cur=new Set(selIds());cur.has(uid)?cur.delete(uid):cur.add(uid);const arr=[...cur];sel=arr.length?{p:arr[0],ps:arr}:null;render();renderInsp();return}
+  if(!selIds().includes(uid))sel={p:uid};
+  probeArm=0;
+  let kids=[];
+  if(PD[p.type].shape=='breadboard'&&!e.altKey){const pm=plugMap(st);const ku=new Set();for(const[pk,hk]of pm){if(+hk.split(':')[0]===uid)ku.add(+pk.split(':')[0])}kids=st.parts.filter(q=>ku.has(q.uid)).map(q=>({p:q,dx:q.x-p.x,dy:q.y-p.y}))}
+  else if(selIds().length>1){kids=st.parts.filter(q=>q.uid!==uid&&selIds().includes(q.uid)).map(q=>({p:q,dx:q.x-p.x,dy:q.y-p.y}))}
+  drag={p,ox:w.x-p.x,oy:w.y-p.y,moved:false,sx:e.clientX,sy:e.clientY,kids,noSnap:e.altKey};render();renderInsp();return}
+ pending=null;sel=null;probeArm=0;
+ if(e.shiftKey&&!SIM.on){marqStart=s2w(e.clientX,e.clientY);marquee={x:marqStart.x,y:marqStart.y,w:0,h:0};render();renderInsp();return}
+ pan={x:e.clientX,y:e.clientY,tx:view.tx,ty:view.ty};render();renderInsp();
 });
 svg.addEventListener('pointermove',e=>{
  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pinch&&ptrs.size==2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoomAt(pinch.s*d/pinch.d/view.s,(a.x+b.x)/2,(a.y+b.y)/2);return}
- if(drag){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;const w=s2w(e.clientX,e.clientY),nx=Math.round((w.x-drag.ox)/5)*5,ny=Math.round((w.y-drag.oy)/5)*5;if(nx!=drag.p.x||ny!=drag.p.y){if(!drag.moved){snap();drag.moved=true}drag.p.x=nx;drag.p.y=ny;render()}return}
+ if(wptDrag){const w=st.wires.find(x=>x.id==wptDrag.wid);if(w&&w.pts&&w.pts[wptDrag.idx]){const pt=s2w(e.clientX,e.clientY);w.pts[wptDrag.idx]={x:Math.round(pt.x/5)*5,y:Math.round(pt.y/5)*5};render()}return}
+ if(marqStart){const c=s2w(e.clientX,e.clientY);marquee={x:Math.min(marqStart.x,c.x),y:Math.min(marqStart.y,c.y),w:Math.abs(c.x-marqStart.x),h:Math.abs(c.y-marqStart.y)};render();return}
+ if(drag){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6)return;const w=s2w(e.clientX,e.clientY);
+  let nx=Math.round((w.x-drag.ox)/5)*5,ny=Math.round((w.y-drag.oy)/5)*5;
+  if(!drag.kids.length&&!drag.noSnap)[nx,ny]=snapToBreadboard(drag.p,nx,ny);
+  if(nx!=drag.p.x||ny!=drag.p.y){if(!drag.moved){snap();drag.moved=true}drag.p.x=nx;drag.p.y=ny;drag.kids.forEach(k=>{k.p.x=nx+k.dx;k.p.y=ny+k.dy});render()}return}
  if(pan){view.tx=pan.tx+e.clientX-pan.x;view.ty=pan.ty+e.clientY-pan.y;render();return}
  if(pending&&!SIM.on){ptrW=s2w(e.clientX,e.clientY);render()}
+ updatePinHud(e.target&&e.target.closest&&e.target.closest('[data-pin]'));
 });
+svg.addEventListener('dblclick',e=>{if(SIM.on||PCB.on)return;
+ const wptEl=e.target.closest&&e.target.closest('[data-wpt]');if(wptEl){const[wid,idx]=wptEl.dataset.wpt.split(':');const w=st.wires.find(x=>x.id==wid);if(w&&w.pts){snap();w.pts.splice(+idx,1);if(!w.pts.length)delete w.pts;changed()}return}
+ const wEl=e.target.closest&&e.target.closest('[data-wire]');if(wEl){addWireBend(wEl.dataset.wire,s2w(e.clientX,e.clientY));sel={w:wEl.dataset.wire};render()}});
 const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
- if(drag){if(drag.moved)changed();else if(SIM.on&&['button','ttp223','joystick'].includes(drag.p.type)){drag.p.props.pressed=!drag.p.props.pressed;jiggle(drag.p.uid);resim()}else{jiggle(drag.p.uid);openTab('insp',1)}}
+ if(wptDrag){wptDrag=null;changed();return}
+ if(marqStart){const m=marquee;marqStart=null;marquee=null;const hit=st.parts.filter(p=>{const b=bbox(p);return b.x<m.x+m.w&&b.x+b.w>m.x&&b.y<m.y+m.h&&b.y+b.h>m.y}).map(p=>p.uid);sel=hit.length?{p:hit[0],ps:hit}:null;render();renderInsp();return}
+ if(drag){if(drag.moved)changed();else if(SIM.on&&['button','ttp223','joystick','slidesw','hall','ky040'].includes(drag.p.type)){drag.p.props.pressed=!drag.p.props.pressed;jiggle(drag.p.uid);resim()}else{jiggle(drag.p.uid);openTab('insp',1)}}
  if(drag&&drag.moved&&TH.fidget){jiggle(drag.p.uid)}
  drag=null;pan=null};
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
 svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX,e.clientY)},{passive:false});
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const C=e.ctrlKey||e.metaKey,k=e.key;
  if(document.querySelector('#hmodal.on')&&k=='Escape'){$('hmodal').classList.remove('on');return}
+ if(document.querySelector('#projmodal.on')&&k=='Escape'){$('projmodal').classList.remove('on');return}
  if(k=='Delete'||k=='Backspace'){delSel();e.preventDefault()}
+ else if(C&&(k=='a'||k=='A')&&!PCB.on){sel=st.parts.length?{p:st.parts[0].uid,ps:st.parts.map(p=>p.uid)}:null;render();renderInsp();e.preventDefault()}
+ else if(C&&(k=='c'||k=='C')&&!PCB.on){copySel();e.preventDefault()}
+ else if(C&&(k=='v'||k=='V')&&!PCB.on){pasteSel();e.preventDefault()}
  else if(C&&(k=='y'||(e.shiftKey&&(k=='z'||k=='Z')))){redo();e.preventDefault()}
  else if(C&&k=='z'){undo();e.preventDefault()}
  else if(C&&(k=='d'||k=='D')){dupSel();e.preventDefault()}
@@ -198,8 +329,8 @@ document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target
  else if(k=='e'||k=='E'){openTab('sim',1)}
  else if(k=='?'||k=='h'||k=='H')openHelp();
  else if(k=='+'||k=='=')zoomAt(1.25);else if(k=='-')zoomAt(0.8);
- else if(k.startsWith('Arrow')&&sel&&sel.p!=null&&!SIM.on){const p=st.parts.find(q=>q.uid==sel.p);if(p){snap();const s=e.shiftKey?20:5;if(k=='ArrowLeft')p.x-=s;if(k=='ArrowRight')p.x+=s;if(k=='ArrowUp')p.y-=s;if(k=='ArrowDown')p.y+=s;changed()}e.preventDefault()}
- else if(k=='Escape'){pending=null;sel=null;probe=null;closeMenu();render();renderInsp()}});
+ else if(k.startsWith('Arrow')&&selIds().length&&!SIM.on){snap();const s=e.shiftKey?20:5;for(const uid of selIds()){const p=st.parts.find(q=>q.uid==uid);if(p){if(k=='ArrowLeft')p.x-=s;if(k=='ArrowRight')p.x+=s;if(k=='ArrowUp')p.y-=s;if(k=='ArrowDown')p.y+=s}}changed();e.preventDefault()}
+ else if(k=='Escape'){pending=null;sel=null;probe=null;probe2=null;probeArm=0;closeMenu();if($('wpal'))$('wpal').classList.remove('on');render();renderInsp()}});
 
 /* ================= tabs & sheet ================= */
 const side=$('side');
@@ -214,18 +345,23 @@ $('handle').onclick=()=>sheet(side.classList.contains('min')?'half':side.classLi
 $('fab').onclick=()=>{openTab('lib');sheet('half');const q=$('q');if(q&&!mobile())q.focus()};
 
 /* ================= modes ================= */
-function setMode(sim){if(PCB.on){PCB.on=false;$('mMake').classList.remove('on');setTimeout(fit,30)}SIM.on=sim;$('mDesign').classList.toggle('on',!sim);$('mSim').classList.toggle('on',sim);$('mSim').classList.toggle('sim',sim);pending=null;probe=null;
- $('wdot').style.display=sim?'none':'';if(sim){runSim(st);openTab('sim',1)}else{openTab('lib',1)}render();renderSim();renderInsp();tabDots()}
+function setMode(sim){if(PCB.on){PCB.on=false;PCB.dragging=false;$('mMake').classList.remove('on');setTimeout(fit,30)}SIM.on=sim;$('mDesign').classList.toggle('on',!sim);$('mSim').classList.toggle('on',sim);$('mSim').classList.toggle('sim',sim);pending=null;probeArm=0;if(!sim){probe=null;probe2=null}
+ $('wdot').style.display=sim?'none':'';if($('wpal'))$('wpal').classList.remove('on');if(sim){runSim(st);openTab('sim',1)}else{openTab('lib',1)}render();renderSim();renderInsp();tabDots()}
 $('mDesign').onclick=()=>setMode(false);$('mSim').onclick=()=>setMode(true);$('mMake').onclick=()=>setMake();
-function setMake(){if(SIM.on)setMode(false);PCB.on=true;sel=null;pending=null;probe=null;['mDesign','mSim'].forEach(i=>$(i).classList.remove('on','sim'));$('mMake').classList.add('on');$('wdot').style.display='none';
+function setMake(){if(SIM.on)setMode(false);PCB.on=true;PCB.dragging=false;sel=null;pending=null;probe=null;probe2=null;['mDesign','mSim'].forEach(i=>$(i).classList.remove('on','sim'));$('mMake').classList.add('on');$('wdot').style.display='none';if($('wpal'))$('wpal').classList.remove('on');
  PCB.res=syncPCB(st);openTab('make',1);fit();renderMake();toast(LANG=='ar'?'تم نقل تصميمك إلى لوحة الدوائر':'Your design was transferred to a circuit board')}
-/* ---- PCB footprint dragging (runs before the normal canvas handlers) ---- */
+/* ---- PCB footprint dragging, net click & empty-space deselect ---- */
 let fpDrag=null;
-svg.addEventListener('pointerdown',e=>{if(!PCB.on)return;const g=e.target.closest&&e.target.closest('[data-fp]');if(!g)return;e.stopImmediatePropagation();svg.setPointerCapture(e.pointerId);
+svg.addEventListener('pointerdown',e=>{if(!PCB.on)return;
+ const netEl=e.target.closest&&e.target.closest('[data-pnet]');
+ const g=e.target.closest&&e.target.closest('[data-fp]');
+ if(netEl&&!g){e.stopImmediatePropagation();const n=+netEl.dataset.pnet;PCB.hiNet=(n<0||PCB.hiNet===n)?null:n;render();renderMake();return}
+ if(!g){PCB.selFp=null;PCB.hiNet=null;renderMake();return}
+ e.stopImmediatePropagation();svg.setPointerCapture(e.pointerId);
  const uid=+g.dataset.fp,P=st.pcb.pos[uid],w=s2w(e.clientX,e.clientY);fpDrag={uid,ox:w.x-P.x,oy:w.y-P.y,sx:e.clientX,sy:e.clientY,moved:false};PCB.selFp=uid;render();renderMake()},true);
 svg.addEventListener('pointermove',e=>{if(!fpDrag)return;e.stopImmediatePropagation();if(!fpDrag.moved&&Math.hypot(e.clientX-fpDrag.sx,e.clientY-fpDrag.sy)<5)return;
- if(!fpDrag.moved){snap();fpDrag.moved=true}const w=s2w(e.clientX,e.clientY),P=st.pcb.pos[fpDrag.uid];P.x=Math.round((w.x-fpDrag.ox)/5)*5;P.y=Math.round((w.y-fpDrag.oy)/5)*5;PCB.res=Object.assign({},PCB.res,{pos:st.pcb.pos});render()},true);
-svg.addEventListener('pointerup',e=>{if(!fpDrag)return;e.stopImmediatePropagation();const m=fpDrag.moved;fpDrag=null;if(m)changed()},true);
+ if(!fpDrag.moved){snap();fpDrag.moved=true;PCB.dragging=true}const w=s2w(e.clientX,e.clientY),P=st.pcb.pos[fpDrag.uid];P.x=Math.round((w.x-fpDrag.ox)/5)*5;P.y=Math.round((w.y-fpDrag.oy)/5)*5;PCB.res=Object.assign({},PCB.res,{pos:st.pcb.pos});render()},true);
+svg.addEventListener('pointerup',e=>{if(!fpDrag)return;e.stopImmediatePropagation();const m=fpDrag.moved;fpDrag=null;PCB.dragging=false;if(m)changed();else render()},true);
 function rotFp(){if(!PCB.on||PCB.selFp==null)return;snap();const P=st.pcb.pos[PCB.selFp];P.r=((P.r||0)+90)%360;changed()}
 $('simpill').onclick=()=>{openTab('sim');if(mobile())sheet('half')};
 
@@ -251,6 +387,9 @@ function propsUI(p){const d=PD[p.type],pr=p.props||(p.props={});let h='';
  if(p.type=='bench')h+=`<label class="muted">${t('voltage')}: <b>${(pr.v??12).toFixed(1)} V</b></label><input type="range" min="0" max="30" step="0.1" value="${pr.v??12}" data-prop="v" data-num="1"><label class="muted">${t('ilim')}: <b>${(pr.ilim??3).toFixed(1)} A</b></label><input type="range" min="0.1" max="5" step="0.1" value="${pr.ilim??3}" data-prop="ilim" data-num="1">`;
  if(p.type=='lm2596')h+=`<label class="muted">${t('vout')}: <b>${(pr.vout??5).toFixed(1)} V</b></label><input type="range" min="1.3" max="30" step="0.1" value="${pr.vout??5}" data-prop="vout" data-num="1">`;
  if(p.type=='ttp223')h+=`<button class="btn ${pr.pressed?'pri':''}" data-press="1">${pr.pressed?t('release'):t('touch')}</button>`;
+ if(p.type=='slidesw')h+=`<button class="btn ${pr.pressed?'pri':''}" data-press="1">${pr.pressed?'Position B (COM–B)':'Position A (COM–A)'}</button>`;
+ if(p.type=='hall')h+=`<button class="btn ${pr.pressed?'pri':''}" data-press="1">${pr.pressed?'Magnet near (LOW)':'No magnet'}</button>`;
+ if(p.type=='ky040')h+=`<button class="btn ${pr.pressed?'pri':''}" data-press="1">${pr.pressed?t('release'):t('press')}</button>`;
  if(p.type=='joystick')h+=`<label class="muted">X ${pr.x??50} %</label><input type="range" min="0" max="100" value="${pr.x??50}" data-prop="x" data-num="1"><label class="muted">Y ${pr.y??50} %</label><input type="range" min="0" max="100" value="${pr.y??50}" data-prop="y" data-num="1"><button class="btn ${pr.pressed?'pri':''}" data-press="1">${pr.pressed?t('release'):t('press')}</button>`;
  if(BATT[p.type])h+=`<label class="muted">${t('cap')} (mAh)</label><input class="txt" type="number" min="50" step="50" value="${pr.cap??PROPS[p.type].cap}" data-prop="cap" data-num="1">`;
  return h?`<h4>${t('props')}</h4><div class="box" style="display:grid;gap:8px">${h}</div>`:''}
@@ -280,11 +419,16 @@ function renderInsp(){const el=$('p-insp');
  el.innerHTML=`<p class="muted">${t('noSel')}</p><div class="box"><b>${t('tips')}</b><ul class="muted" style="padding-inline-start:18px;margin:6px 0 0"><li>${t('tip1')}</li><li>${t('tip2')}</li><li>${t('tip3')}</li></ul></div>`}
 
 /* ================= simulate pane ================= */
-const ENVK=[['temp',-10,60,1,'°C',['sht3x','dht11','dht22','bme280','ds18b20']],['hum',0,100,1,'%',['sht3x','dht11','dht22','bme280']],['dist',2,300,1,'cm',['hcsr04','vl53l0x','irobs']],['light',0,100,1,'%',['ldr']],['gas',0,100,1,'%',['mq2','mq135']],['soil',0,100,1,'%',['soil']],['sun',0,100,1,'%',['solar']],['batt',0,100,1,'%',['lipo','b18650','b9v']],['sound',0,100,1,'%',['ky038']],['water',0,100,1,'%',['waterlvl']]];
+const ENVK=[['temp',-10,60,1,'°C',['sht3x','dht11','dht22','bme280','ds18b20','ntc']],['hum',0,100,1,'%',['sht3x','dht11','dht22','bme280']],['dist',2,300,1,'cm',['hcsr04','vl53l0x','irobs']],['light',0,100,1,'%',['ldr','bh1750']],['gas',0,100,1,'%',['mq2','mq135']],['soil',0,100,1,'%',['soil']],['sun',0,100,1,'%',['solar']],['batt',0,100,1,'%',['lipo','b18650','b9v']],['sound',0,100,1,'%',['ky038']],['water',0,100,1,'%',['waterlvl']]];
 function ctlLabel(k){const[u,i]=k.split(':').map(Number);const p=st.parts.find(q=>q.uid==u);if(!p)return k;const r=SIM.res,n=r&&r.net.nodeOf.get(k);const others=n==null?[]:r.net.members[n].filter(x=>x!=k).map(x=>{const[u2,i2]=x.split('#')[0].split(':').map(Number);const q=st.parts.find(z=>z.uid==u2);return q?`${q.label} ${PD[q.type].pins[i2].n}`:''}).filter(Boolean);
  return`<b>${esc(p.label)} · ${esc(PD[p.type].pins[i].n)}</b>${others.length?` <small>→ ${esc(others.slice(0,2).join(', '))}</small>`:''}`}
 function pwmKind(k){const r=SIM.res;const n=r&&r.net.nodeOf.get(k);if(n==null)return'';for(const x of r.net.members[n]){const[u]=x.split(':').map(Number);const q=st.parts.find(z=>z.uid==u);if(!q)continue;if(SERVO[q.type])return'servo';if(q.type=='esc45')return'esc';if(q.type=='bldcesc')return'bldc'}return''}
-function renderSim(){renderSim0();const el=$('p-sim');if(SIM.on&&el.innerHTML){el.insertAdjacentHTML('beforeend',scopeHTML());drawScope()}}
+function renderSim(){renderSim0();const el=$('p-sim');if(SIM.on&&el.innerHTML){el.insertAdjacentHTML('beforeend',dmmHTML()+scopeHTML());
+ const ac=$('armCh2');if(ac)ac.onclick=()=>{probeArm=probeArm===2?0:2;hint();renderSim()};
+ const cp=$('clrPrb');if(cp)cp.onclick=()=>{probe=null;probe2=null;probeArm=0;scope.pts=[];scope.pts2=[];render();renderSim()};
+ const sp=$('scPause');if(sp)sp.onclick=()=>{scope.paused=!scope.paused;renderSim()};
+ const sc=$('scClr');if(sc)sc.onclick=()=>{scope.pts=[];scope.pts2=[];drawScope()};
+ drawScope();updateDMM()}}
 function renderSim0(){const el=$('p-sim');if(!el.classList.contains('on')&&!mobile())return;
  if(!SIM.on){el.innerHTML=`<div class="box"><h3>${t('simulate')}</h3><p class="muted">${LANG=='ar'?'شغّل المحاكاة لترى الجهد والتيار الحقيقيين، والقطع التي تعمل أو تحترق.':'Run the simulation to see real voltages and currents, which parts work, and which would burn.'}</p><button class="btn go" id="sRun">▶ ${t('simulate')}</button></div>`;el.insertAdjacentHTML('beforeend',checkHTML());el.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel={p:+b.dataset.sel};render();renderInsp();openTab('insp',1)});$('sRun').onclick=()=>setMode(true);return}
  const r=SIM.res;if(!r){el.innerHTML='';return}
@@ -298,17 +442,18 @@ function renderSim0(){const el=$('p-sim');if(!el.classList.contains('on')&&!mobi
  const srcs=st.parts.filter(p=>r.rep[p.uid]&&r.rep[p.uid].src);
  if(srcs.length)h+=`<h4>${t('power')}</h4>${srcs.map(p=>`<div class="ctl"><div class="lbl"><b>${esc(p.label)}</b></div><div class="muted">${esc(r.rep[p.uid].read||'')}</div></div>`).join('')}`;
  const keys=Object.keys(SIM.ctl);
- if(keys.length)h+=`<h4>${t('controls')}</h4>`+keys.map(k=>{const c=SIM.ctl[k],kind=pwmKind(k),d=c.duty??.5;const lab=kind=='servo'?`${t('angle')} ${Math.round(d*180)}°`:kind=='esc'?`${t('throttle')} ${Math.abs(d-.5)<.03?0:Math.round((d-.5)*200)} %`:kind=='bldc'?`${t('throttle')} ${Math.round(d*100)} %`:`${t('duty')} ${Math.round(d*100)} %`;
-  return`<div class="ctl"><div class="lbl">${ctlLabel(k)}</div><div class="mini" data-k="${k}">${[['in','mIn'],['low','mLow'],['high','mHigh'],['pwm','mPwm']].map(([m,l])=>`<button data-m="${m}" class="${c.mode==m?'on':''}">${t(l)}</button>`).join('')}</div>${c.mode=='pwm'?`<div class="muted" style="margin-top:6px">${lab}</div><input type="range" min="0" max="100" value="${Math.round(d*100)}" data-duty="${k}">`:''}</div>`}).join('');
- const btns=st.parts.filter(p=>['button','ttp223','pot','bench'].includes(p.type));
- if(btns.length)h+=`<h4>${t('inputs')}</h4>`+btns.map(p=>p.type=='button'||p.type=='ttp223'?`<div class="ctl row" style="justify-content:space-between"><b>${esc(p.label)}</b><button class="btn sm ${p.props.pressed?'pri':''}" data-btn="${p.uid}">${p.props.pressed?t('release'):t('press')}</button></div>`:p.type=='pot'?`<div class="ctl"><div class="lbl"><b>${esc(p.label)}</b> <small>${p.props.knob??50} %</small></div><input type="range" min="0" max="100" value="${p.props.knob??50}" data-pot="${p.uid}"></div>`:`<div class="ctl"><div class="lbl"><b>${esc(p.label)}</b> <small>${(p.props.v??12).toFixed(1)} V</small></div><input type="range" min="0" max="30" step="0.1" value="${p.props.v??12}" data-bench="${p.uid}"></div>`).join('');
+ if(keys.length)h+=`<h4>${t('controls')}</h4>`+keys.map(k=>{const c=SIM.ctl[k],kind=pwmKind(k),d=c.duty??.5,hz=c.hz||1;const lab=kind=='servo'?`${t('angle')} ${Math.round(d*180)}°`:kind=='esc'?`${t('throttle')} ${Math.abs(d-.5)<.03?0:Math.round((d-.5)*200)} %`:kind=='bldc'?`${t('throttle')} ${Math.round(d*100)} %`:`${t('duty')} ${Math.round(d*100)} %`;
+  return`<div class="ctl"><div class="lbl">${ctlLabel(k)}</div><div class="mini" data-k="${k}">${[['in','mIn'],['low','mLow'],['high','mHigh'],['pwm','mPwm'],['pulse','mPulse']].map(([m,l])=>`<button data-m="${m}" class="${c.mode==m?'on':''}">${t(l)}</button>`).join('')}</div>${c.mode=='pwm'?`<div class="muted" style="margin-top:6px">${lab}</div><input type="range" min="0" max="100" value="${Math.round(d*100)}" data-duty="${k}">`:''}${c.mode=='pulse'?`<div class="row" style="margin-top:6px;gap:4px"><span class="muted">${t('freq')}:</span>${[0.5,1,2,5].map(f=>`<button class="btn sm ${hz==f?'active':''}" data-hz="${k}|${f}" style="min-height:26px;padding:2px 7px;font-size:12px">${f} Hz</button>`).join('')}</div>`:''}</div>`}).join('');
+ const btns=st.parts.filter(p=>['button','ttp223','slidesw','hall','ky040','pot','bench'].includes(p.type));
+ if(btns.length)h+=`<h4>${t('inputs')}</h4>`+btns.map(p=>['button','ttp223','slidesw','hall','ky040'].includes(p.type)?`<div class="ctl row" style="justify-content:space-between"><b>${esc(p.label)}</b><button class="btn sm ${p.props.pressed?'pri':''}" data-btn="${p.uid}">${p.type=='slidesw'?(p.props.pressed?'Pos B':'Pos A'):p.type=='hall'?(p.props.pressed?'Magnet':'None'):(p.props.pressed?t('release'):t('press'))}</button></div>`:p.type=='pot'?`<div class="ctl"><div class="lbl"><b>${esc(p.label)}</b> <small>${p.props.knob??50} %</small></div><input type="range" min="0" max="100" value="${p.props.knob??50}" data-pot="${p.uid}"></div>`:`<div class="ctl"><div class="lbl"><b>${esc(p.label)}</b> <small>${(p.props.v??12).toFixed(1)} V</small></div><input type="range" min="0" max="30" step="0.1" value="${p.props.v??12}" data-bench="${p.uid}"></div>`).join('');
  const types=new Set(st.parts.map(p=>p.type));const env=ENVK.filter(e=>e[5].some(x=>types.has(x)));
  const tg=[];if(types.has('pir'))tg.push('motion');if(types.has('rain'))tg.push('rain');if(types.has('flame'))tg.push('flame');
  if(env.length||tg.length)h+=`<h4>${t('environment')}</h4>`+env.map(([k,mn,mx,stp,u])=>`<div class="env"><span>${t(k)}</span><input type="range" min="${mn}" max="${mx}" step="${stp}" value="${SIM.env[k]}" data-env="${k}"><output>${SIM.env[k]} ${u}</output></div>`).join('')+tg.map(k=>`<label class="chk"><input type="checkbox" data-envb="${k}" ${SIM.env[k]?'checked':''}><span>${t(k)}</span></label>`).join('');
  el.innerHTML=h;
  $('sStop').onclick=()=>setMode(false);const fx=$('sFix');if(fx)fx.onclick=()=>{SIM.dmg={};resim()};$('sV').onchange=e=>{SIM.showV=e.target.checked;render()};
  el.querySelectorAll('[data-goto]').forEach(m=>m.onclick=()=>{const u=+m.dataset.goto;if(!u)return;sel={p:u};render();openTab('insp')});
- el.querySelectorAll('.mini[data-k]').forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=g.dataset.k;SIM.ctl[k]=Object.assign(SIM.ctl[k]||{},{mode:b.dataset.m});save();resim()});
+ el.querySelectorAll('.mini[data-k]').forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=g.dataset.k;SIM.ctl[k]=Object.assign(SIM.ctl[k]||{},{mode:b.dataset.m,hz:(SIM.ctl[k]&&SIM.ctl[k].hz)||1,phase:1,lastT:performance.now()});save();resim()});
+ el.querySelectorAll('[data-hz]').forEach(b=>b.onclick=()=>{const[k,f]=b.dataset.hz.split('|');if(SIM.ctl[k]){SIM.ctl[k].hz=+f;save();renderSim()}});
  el.querySelectorAll('[data-duty]').forEach(s=>{s.oninput=()=>{SIM.ctl[s.dataset.duty].duty=s.value/100;s.previousElementSibling.textContent='…';liveSim()};s.onchange=()=>{save();resim()}});
  el.querySelectorAll('[data-btn]').forEach(b=>b.onclick=()=>{const p=st.parts.find(q=>q.uid==+b.dataset.btn);p.props.pressed=!p.props.pressed;save();resim()});
  el.querySelectorAll('[data-pot]').forEach(s=>{s.oninput=()=>{st.parts.find(q=>q.uid==+s.dataset.pot).props.knob=+s.value;liveSim()};s.onchange=()=>{save();resim()}});
@@ -316,7 +461,12 @@ function renderSim0(){const el=$('p-sim');if(!el.classList.contains('on')&&!mobi
  el.querySelectorAll('[data-env]').forEach(s=>{s.oninput=()=>{SIM.env[s.dataset.env]=+s.value;s.nextElementSibling.textContent=s.value+' '+ENVK.find(x=>x[0]==s.dataset.env)[4];liveSim()};s.onchange=()=>{save();resim()}});
  el.querySelectorAll('[data-envb]').forEach(s=>s.onchange=()=>{SIM.env[s.dataset.envb]=s.checked;save();resim()});
 }
-let liveQ=0;function liveSim(){cancelAnimationFrame(liveQ);liveQ=requestAnimationFrame(()=>{try{runSim(st)}catch(e){console.error(e)}render();renderInsp();pill()})}
+let liveQ=0;function liveSim(){cancelAnimationFrame(liveQ);liveQ=requestAnimationFrame(()=>{try{runSim(st)}catch(e){console.error(e)}render();renderInsp();pill();updateDMM()})}
+function pulseTickSim(){if(!SIM.on)return;const now=performance.now();let ch=false;
+ for(const k in SIM.ctl){const c=SIM.ctl[k];if(c&&c.mode=='pulse'){const half=500/(c.hz||1);if(!c.lastT)c.lastT=now;if(now-c.lastT>=half){c.phase=c.phase?0:1;c.lastT=now;ch=true}}}
+ if(!ch)return;try{runSim(st)}catch(e){console.error(e)}render();pill();updateDMM();
+ if(!($('p-insp').contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))renderInsp()}
+setInterval(pulseTickSim,100);
 
 /* ================= assistant pane ================= */
 let aiState={out:'',plan:null,skipped:[],mode:'',err:''};
@@ -338,7 +488,7 @@ function renderAI(){const el=$('p-ai');const can=!!AI.sample;const draft=($('aiQ
  if($('aiStop'))$('aiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};if($('aiOff'))$('aiOff').onclick=()=>design($('aiQ').value.trim(),false,true);
  if($('aiCopy'))$('aiCopy').onclick=async()=>{try{await navigator.clipboard.writeText(P.code);toast(t('copied'))}catch(e){toast('—')}}}
 function aiErrText(e){if(!e)return t('aiErr');if(e.code=='provider')return t('aiErr')+': '+e.message;if(e.name=='TypeError')return t('aiErr')+': network / blocked';if(e.code=='rate_limited')return t('rate');if(e.code=='not_granted'||e.code=='sampling_disabled')return t('denied');if(e.code=='invalid_json')return t('aiErr')+' (format). '+(LANG=='ar'?'حاول مرة أخرى.':'Try again.');return t('aiErr')+(e.code?` (${e.code})`:'')}
-function finishPlan(plan,modify){try{aiState.skipped=applyPlan(plan,modify);aiState.plan=plan;aiState.out='';uidN=nextUid();setMode(true);setTimeout(fit,60);openTab('ai');toast(t('applied'),2600)}catch(e){aiState.err=String(e.message||e)}renderAI()}
+function finishPlan(plan,modify){try{aiState.skipped=applyPlan(plan,modify);if(!plan.code){try{plan.code=genCode(st).code}catch(e){}}aiState.plan=plan;aiState.out='';uidN=nextUid();setMode(true);setTimeout(fit,60);openTab('ai');toast(t('applied'),2600)}catch(e){aiState.err=String(e.message||e)}renderAI()}
 async function design(desc,modify,offline){if(!desc){$('aiQ').focus();return}aiState={out:'',plan:null,skipped:[],err:'',q:desc};
  if(offline||aiMode()=='rules'){finishPlan(offlineDesign(desc),false);return}
  AI.busy=true;AI.ctl=new AbortController();renderAI();
@@ -366,9 +516,10 @@ function renderBom(){const el=$('p-bom'),rows=bomRows();if(!rows.length){el.inne
  const opts=[['best',t('shopBest')],['robo',SHOPS.robo.n],['oasis',SHOPS.oasis.n],['amazon',SHOPS.amazon.n],['ali',SHOPS.ali.n],['est',t('shopEst')]];
  el.innerHTML=`<label class="muted">${t('pickShop')}</label><select class="txt" id="bomShop" style="margin:4px 0 10px">${opts.map(([v,l])=>`<option value="${v}" ${v==bomShop?'selected':''}>${esc(l)}</option>`).join('')}</select>
  <table><tr><th>${t('part')}</th><th>${t('qty')}</th><th>${t('unit')}</th><th>${t('sub')}</th></tr>${R2.map(r=>`<tr><td>${esc(pname(r.d))}<br><small class="muted">${r.u?`<a href="${r.u}" target="_blank" rel="noopener">${esc(r.src)}</a>`:esc(r.src)}</small></td><td>${r.q}</td><td>${(r.est?'≈':'')+r.p.toFixed(3)}</td><td>${(r.p*r.q).toFixed(3)}</td></tr>`).join('')}</table>
- <div class="total"><span>${t('total')}</span><span>${est?'≈ ':''}${tot.toFixed(3)} OMR</span></div><button class="btn sm" id="bomCsv">⬇ ${t('csv')}</button><p class="muted">${t('priceNote2')} ${LANG=='ar'?'أسعار أمازون وعلي إكسبرس مُحوّلة إلى الريال (1 درهم = 0.1047 ر.ع، 1 دولار = 0.3845 ر.ع) ولا تشمل الشحن.':'Amazon.ae and AliExpress prices are converted to OMR (1 AED = 0.1047, 1 USD = 0.3845) and exclude shipping.'}</p>`;
+ <div class="total"><span>${t('total')}</span><span>${est?'≈ ':''}${tot.toFixed(3)} OMR</span></div><div class="row" style="gap:6px"><button class="btn sm" id="bomCsv">⬇ ${t('csv')}</button><button class="btn sm pri" id="bomRep">🖨 ${t('menuReport')}</button></div><p class="muted">${t('priceNote2')} ${LANG=='ar'?'أسعار أمازون وعلي إكسبرس مُحوّلة إلى الريال (1 درهم = 0.1047 ر.ع، 1 دولار = 0.3845 ر.ع) ولا تشمل الشحن.':'Amazon.ae and AliExpress prices are converted to OMR (1 AED = 0.1047, 1 USD = 0.3845) and exclude shipping.'}</p>`;
  $('bomShop').onchange=e=>{bomShop=e.target.value;renderBom()};
- $('bomCsv').onclick=()=>dl('bill-of-materials.csv','Part,Qty,Unit OMR,Subtotal OMR,Shop,Link,Datasheet\n'+R2.map(r=>`"${r.d.en}",${r.q},${r.p.toFixed(3)},${(r.p*r.q).toFixed(3)},"${r.src}",${r.u||''},${r.d.ds}`).join('\n')+`\nTOTAL,,,${tot.toFixed(3)},,,`,'text/csv')}
+ $('bomCsv').onclick=()=>dl('bill-of-materials.csv','Part,Qty,Unit OMR,Subtotal OMR,Shop,Link,Datasheet\n'+R2.map(r=>`"${r.d.en}",${r.q},${r.p.toFixed(3)},${(r.p*r.q).toFixed(3)},"${r.src}",${r.u||''},${r.d.ds}`).join('\n')+`\nTOTAL,,,${tot.toFixed(3)},,,`,'text/csv');
+ $('bomRep').onclick=exportReport}
 function buyHTML(d){return`<table>${buyList(d).map(x=>`<tr><td><a href="${x.u}" target="_blank" rel="noopener">${esc(LANG=='ar'?x.shop.ar:x.shop.n)}</a><br><small class="muted">${esc(x.shop.where[LANG=='ar'?1:0])}${x.n?' · '+esc(x.n):''}</small></td><td style="text-align:end;white-space:nowrap">${x.p!=null?`<b>${x.p.toFixed(3)} OMR</b>`:`<span class="muted">${t('noPrice')} ↗</span>`}</td></tr>`).join('')}</table>`}
 function connRows(){return st.wires.map(w=>{const pa=st.parts.find(q=>q.uid==w.a.p),pb=st.parts.find(q=>q.uid==w.b.p);return pa&&pb?{a:`${pa.label}: ${PD[pa.type].pins[w.a.i].n}`,b:`${pb.label}: ${PD[pb.type].pins[w.b.i].n}`,c:w.c,id:w.id}:null}).filter(Boolean)}
 let stepI=0;
@@ -387,15 +538,15 @@ function renderConn(){const el=$('p-conn'),rows=connSteps();if(!rows.length){el.
 
 /* ================= menu ================= */
 const menu=$('menu');function closeMenu(){menu.classList.remove('on')}
-function renderMenu(){menu.innerHTML=`<button data-a="exs">📚 ${t('menuExamples')}</button><button data-a="share">🔗 ${t('menuShare')}</button><button data-a="ex">📂 ${t('menuExample')}</button><button data-a="new">＋ ${t('menuNew')}</button><hr>
- <button data-a="help">⌨ ${LANG=='ar'?'الاختصارات وميزات احترافية':'Shortcuts & pro features'}</button><button data-a="net">🔌 ${LANG=='ar'?'تصدير قائمة الشبكات (KiCad)':'Export netlist (KiCad style)'}</button><button data-a="redo">↷ ${LANG=='ar'?'إعادة':'Redo'}</button><hr><button data-a="svg">🖼 ${t('menuSvg')}</button><button data-a="png">🖼 ${t('menuPng')}</button><button data-a="save">💾 ${t('menuSave')}</button><button data-a="open">📁 ${t('menuOpen')}</button><hr>
+function renderMenu(){menu.innerHTML=`<button data-a="projs">🗂 ${t('menuProjects')}</button><button data-a="exs">📚 ${t('menuExamples')}</button><button data-a="share">🔗 ${t('menuShare')}</button><button data-a="ex">📂 ${t('menuExample')}</button><button data-a="new">＋ ${t('menuNew')}</button><hr>
+ <button data-a="help">⌨ ${LANG=='ar'?'الاختصارات وميزات احترافية':'Shortcuts & pro features'}</button><button data-a="rep">🖨 ${t('menuReport')}</button><button data-a="net">🔌 ${LANG=='ar'?'تصدير قائمة الشبكات (KiCad)':'Export netlist (KiCad style)'}</button><button data-a="redo">↷ ${LANG=='ar'?'إعادة':'Redo'}</button><hr><button data-a="svg">🖼 ${t('menuSvg')}</button><button data-a="png">🖼 ${t('menuPng')}</button><button data-a="save">💾 ${t('menuSave')}</button><button data-a="open">📁 ${t('menuOpen')}</button><hr>
  <label>${t('wireShape')}</label><select class="txt" id="mRoute">${[['','rDef'],['curve','rCurve'],['ortho','rOrtho'],['straight','rStraight']].map(([v,k])=>`<option value="${v}" ${v==ROUTE?'selected':''}>${t(k)}</option>`).join('')}</select>
  <hr><button data-a="lang">🌐 ${t('menuLang')}</button>`;
  $('mRoute').onchange=e=>{ROUTE=e.target.value;render();save()}}
 $('bMenu').onclick=e=>{e.stopPropagation();if(menu.classList.contains('on'))return closeMenu();renderMenu();menu.classList.add('on')};
-document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target.closest('#bMenu')==null)closeMenu()});
+document.addEventListener('click',e=>{if(!menu.contains(e.target)&&e.target.closest('#bMenu')==null)closeMenu();const wp=$('wpal');if(wp&&!wp.contains(e.target)&&e.target.closest('#wdot')==null)wp.classList.remove('on')});
 menu.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;closeMenu();
- if(a=='help')openHelp();if(a=='redo')redo();if(a=='net')dl('circuit.net',netlistText(),'text/plain');if(a=='ex')loadCPSAR();if(a=='exs')openExamples();if(a=='share')shareLink();if(a=='new'){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg={};changed()}
+ if(a=='projs')openProjects();if(a=='rep')exportReport();if(a=='help')openHelp();if(a=='redo')redo();if(a=='net')dl('circuit.net',netlistText(),'text/plain');if(a=='ex')loadCPSAR();if(a=='exs')openExamples();if(a=='share')shareLink();if(a=='new'){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg={};changed()}
  if(a=='svg')inlineSprites().then(()=>dl('circuit-'+TH.id+'.svg',exportSVGString(),'image/svg+xml'));if(a=='png')exportPNG();
  if(a=='save')dl('circuit.json',JSON.stringify({app:'CircuitCraft',v:3,style:TH.id,st,custom:PARTS.filter(d=>d.custom&&st.parts.some(p=>p.type==d.id))},null,1),'application/json');if(a=='open')$('file').click();
  if(a=='lang'){LANG=LANG=='ar'?'en':'ar';applyLang();save()}});
@@ -406,9 +557,16 @@ function exportSVGString(){const vb=sceneBounds(st);vb.y-=24;vb.h+=24;return`<sv
 async function inlineSprites(){if(!(TH.d3&&P3D))return;window.SPRITE_DATA=window.SPRITE_DATA||{};const need=new Set(st.parts.map(p=>{const r=(((p.rot||0)%360)+360)%360;return p.type+'_'+([0,90,180,270].includes(r)?r:0)}));for(const k of need){if(SPRITE_DATA[k]||!P3D[k.split('_')[0]])continue;try{const b=await (await fetch('p3d/'+k+'.webp')).blob();SPRITE_DATA[k]=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)})}catch(e){}}}
 async function exportPNG(){await inlineSprites();const vb=sceneBounds(st),k=2,img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=vb.w*k;c.height=(vb.h+24)*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>dl('circuit-'+TH.id+'.png',b),'image/png')};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(exportSVGString())}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{try{const j=JSON.parse(s);(j.custom||[]).forEach(d=>{registerCustom(d)});saveCustom();snap();st=j.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();if(j.style)setStyle(j.style);sel=null;SIM.dmg={};changed();fit()}catch(err){toast('Invalid file')}});e.target.value=''};
-$('bUndo').onclick=undo;$('hClose').onclick=()=>$('hmodal').classList.remove('on');$('hmodal').onclick=e=>{if(e.target.id=='hmodal')e.currentTarget.classList.remove('on')};$('zIn').onclick=()=>zoomAt(1.25);$('zOut').onclick=()=>zoomAt(0.8);$('zFit').onclick=fit;
+$('bUndo').onclick=undo;$('bRedo').onclick=redo;$('bSchem').onclick=toggleSchem;$('zPct').onclick=fit;
+$('hClose').onclick=()=>$('hmodal').classList.remove('on');$('hmodal').onclick=e=>{if(e.target.id=='hmodal')e.currentTarget.classList.remove('on')};
+$('prClose').onclick=()=>$('projmodal').classList.remove('on');$('projmodal').onclick=e=>{if(e.target.id=='projmodal')e.currentTarget.classList.remove('on')};
+$('zIn').onclick=()=>zoomAt(1.25);$('zOut').onclick=()=>zoomAt(0.8);$('zFit').onclick=fit;
 function syncWire(){$('wsw').style.background=WC[curWire];$('wname').textContent=wName(curWire)}
-$('wdot').onclick=()=>{const i=WIRES.findIndex(w=>w[0]==curWire);curWire=WIRES[(i+1)%WIRES.length][0];syncWire();save();if(sel&&sel.w){const w=st.wires.find(x=>x.id==sel.w);if(w){snap();w.c=curWire;changed()}}};
+function renderWpal(){const wp=$('wpal');if(!wp)return;
+ wp.innerHTML=`<div class="muted" style="font-size:11.5px;margin-bottom:6px">${t('wireColor')}</div><div class="swatches">${WIRES.map(c=>`<button title="${wName(c[0])}" data-wpwc="${c[0]}" class="${curWire==c[0]?'on':''}" style="background:${c[1]}"></button>`).join('')}</div><div class="muted" style="font-size:11.5px;margin:8px 0 4px">${t('wireShape')}</div><div class="rtrow">${[['','rDef'],['curve','rCurve'],['ortho','rOrtho'],['straight','rStraight']].map(([v,k])=>`<button class="btn sm ${ROUTE==v?'active':''}" data-wprt="${v}" style="justify-content:center;font-size:12px">${t(k)}</button>`).join('')}</div>`;
+ wp.querySelectorAll('[data-wpwc]').forEach(b=>b.onclick=()=>{curWire=b.dataset.wpwc;syncWire();save();if(sel&&sel.w){const w=st.wires.find(x=>x.id==sel.w);if(w){snap();w.c=curWire;changed()}}renderWpal()});
+ wp.querySelectorAll('[data-wprt]').forEach(b=>b.onclick=()=>{ROUTE=b.dataset.wprt;save();render();renderWpal()})}
+$('wdot').onclick=e=>{e.stopPropagation();const wp=$('wpal');if(!wp)return;if(wp.classList.contains('on')){wp.classList.remove('on');return}renderWpal();wp.classList.add('on')};
 
 /* ================= styles ================= */
 let SAMPLE=null;
@@ -445,28 +603,30 @@ function loadCPSAR(){snap();st={parts:[],wires:[]};sel=null;pending=null;SIM.dmg
  changed();setTimeout(fit,30);toast(t('loaded'))}
 
 /* ================= language ================= */
-function applyLang(){document.documentElement.lang=LANG;side.dir=LANG=='ar'?'rtl':'ltr';document.querySelector('.mwrap').dir=LANG=='ar'?'rtl':'ltr';menu.dir=LANG=='ar'?'rtl':'ltr';
- document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));document.title=t('appName');$('styleName').textContent=sName(TH);syncWire();buildTabs();renderLib();renderInsp();renderBom();renderConn();renderSim();if($('p-ai').classList.contains('on'))renderAI();hint();pill()}
+function applyLang(){document.documentElement.lang=LANG;document.documentElement.dir=LANG=='ar'?'rtl':'ltr';side.dir=LANG=='ar'?'rtl':'ltr';document.querySelectorAll('.mwrap').forEach(el=>el.dir=LANG=='ar'?'rtl':'ltr');menu.dir=LANG=='ar'?'rtl':'ltr';
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));document.title=t('appName');$('styleName').textContent=sName(TH);syncWire();buildTabs();renderLib();renderInsp();renderBom();renderConn();renderSim();if($('p-ai').classList.contains('on'))renderAI();hint();pill();updateSelBar()}
 Object.assign(T.en,{photoBtn:'Add a part from a photo',photoTitle:'Add your own part from a photo',photoStep:'Take or choose a clear photo where the pin labels can be read.',photoHint:'What is it? (optional, helps the AI)',identify:'Identify with AI',manual:'Enter the pins myself',analyzing:'Looking at the photo…',pinsLbl:'Pins — one per line as "side: name" (side = left, right, top or bottom)',powerLbl:'Power (for the simulator)',vccPin:'Supply pin',gndPin:'Ground pin',minV:'Min V',maxV:'Max V',mA:'Current mA',priceLbl:'Price (OMR, optional)',addMine:'Add to my parts',removeMine:'Remove from my parts',noImg:'Image analysis is not available in this view — enter the pins yourself.',
  where:'Where to buy',shopBest:'Best known price',shopEst:'Estimates',search:'search',noPrice:'check price',pickShop:'Price list',
  aiSet:'AI settings',provAuto:'Automatic (best available)',provClaude:'Claude (built in)',provGemini:'Google Gemini — your free key',provOR:'OpenRouter — your free key',provRules:'Built-in rules (no AI, works offline)',keyLbl:'API key (stays only in this browser)',modelLbl:'Model',
  keyNote:'Inside Claude, outside AI services are blocked, so keys only work when CircuitCraft runs on its own website (for example GitHub Pages). Inside Claude the built-in Claude is used.',
  modeClaude:'Using Claude (built in): no key needed — each request uses the viewer\'s own Claude usage.',modeGemini:'Using Google Gemini with your own key.',modeOR:'Using OpenRouter with your own key.',modeRules:'Using the built-in designer (rules, no AI). Add a free key in AI settings for smarter designs.',
- sound:'Sound',water:'Water level',flame:'Flame',touch:'Touch'});
+ sound:'Sound',water:'Water level',flame:'Flame',touch:'Touch',mPulse:'Pulse',freq:'Rate',
+ menuProjects:'My projects',projTitle:'My Projects',menuReport:'Lab report (print)',projSave:'Save current project',projNamePh:'Project name…',projEmpty:'No saved projects yet — save your current circuit above.',projLoad:'Load',projUpd:'Update',projDup:'Duplicate'});
 Object.assign(T.ar,{photoBtn:'أضف قطعة من صورة',photoTitle:'أضف قطعتك الخاصة من صورة',photoStep:'التقط أو اختر صورة واضحة تظهر فيها أسماء الأطراف.',photoHint:'ما هذه القطعة؟ (اختياري، يساعد الذكاء الاصطناعي)',identify:'تعرّف عليها بالذكاء الاصطناعي',manual:'سأدخل الأطراف بنفسي',analyzing:'جارٍ فحص الصورة…',pinsLbl:'الأطراف — سطر لكل طرف بصيغة "الجهة: الاسم" (left / right / top / bottom)',powerLbl:'التغذية (للمحاكي)',vccPin:'طرف التغذية',gndPin:'طرف الأرضي',minV:'أدنى جهد',maxV:'أعلى جهد',mA:'التيار mA',priceLbl:'السعر (ر.ع، اختياري)',addMine:'أضف إلى قطعي',removeMine:'احذف من قطعي',noImg:'تحليل الصور غير متاح هنا — أدخل الأطراف بنفسك.',
  where:'أين تشتريها',shopBest:'أفضل سعر معروف',shopEst:'تقديري',search:'بحث',noPrice:'تحقق من السعر',pickShop:'قائمة الأسعار',
  aiSet:'إعدادات الذكاء الاصطناعي',provAuto:'تلقائي (الأفضل المتاح)',provClaude:'Claude (مدمج)',provGemini:'Google Gemini — مفتاحك المجاني',provOR:'OpenRouter — مفتاحك المجاني',provRules:'قواعد مدمجة (بدون ذكاء اصطناعي)',keyLbl:'مفتاح API (يبقى في هذا المتصفح فقط)',modelLbl:'النموذج',
  keyNote:'داخل Claude تُحظر خدمات الذكاء الاصطناعي الخارجية، لذلك تعمل المفاتيح فقط عند تشغيل CircuitCraft على موقعه الخاص (مثل GitHub Pages). داخل Claude يُستخدم Claude المدمج.',
  modeClaude:'يستخدم Claude المدمج: لا حاجة لمفتاح — كل طلب يستهلك من استخدام المشاهد في Claude.',modeGemini:'يستخدم Google Gemini بمفتاحك.',modeOR:'يستخدم OpenRouter بمفتاحك.',modeRules:'يستخدم المصمم المدمج (قواعد). أضف مفتاحاً مجانياً في الإعدادات لتصاميم أذكى.',
- sound:'الصوت',water:'مستوى الماء',flame:'لهب',touch:'لمس'});
+ sound:'الصوت',water:'مستوى الماء',flame:'لهب',touch:'لمس',mPulse:'نبض',freq:'التردد',
+ menuProjects:'مشاريعي',projTitle:'مشاريعي',menuReport:'تقرير المختبر (طباعة)',projSave:'حفظ المشروع الحالي',projNamePh:'اسم المشروع…',projEmpty:'لا توجد مشاريع محفوظة بعد — احفظ دائرتك بالأعلى.',projLoad:'فتح',projUpd:'تحديث',projDup:'نسخ'});
 Object.assign(T.en,{codeTab:'Code',genNote:'Starter code written from your wiring. Edit it here, copy it, or let the assistant write the full program.',aiCodePh:'What should the program do? e.g. open the door servo when the button is pressed',aiCode:'Write full program with AI',dlCode:'Download',regen:'Rebuild from wiring',
  steps:'Step-by-step wiring',step:'Step',of:'of',prev:'Previous',next:'Next',connectTo:'Connect',allConn:'All connections',stepTip:'Do the power and ground wires first, then the signals. Tap a step to see the wire.',
  menuExamples:'Examples',menuShare:'Copy share link',shareOk:'Share link copied — anyone who opens it gets this circuit',shareClaude:'Share links work on the GitHub version. Here, use "Save circuit file" or the Share button of this page.',exTitle:'Start from an example',
- ex_cpsar:'CPSAR rover (Raspberry Pi 5 + ESP32)',ex_bb:'Blink an LED on a breadboard (Uno)',ex_servo:'Servo sweep with a knob (Uno)',ex_weather:'Weather station: DHT22 + OLED (ESP32)',ex_car:'Robot car with L298N (Uno)',ex_plant:'Plant watering: soil + relay (ESP32)',ex_alarm:'Motion alarm: PIR + buzzer (ESP32)',ex_parking:'Parking sensor: HC-SR04 + LED (Uno)'});
+ ex_cpsar:'CPSAR rover (Raspberry Pi 5 + ESP32)',ex_bb:'Blink an LED on a breadboard (Uno)',ex_servo:'Servo sweep with a knob (Uno)',ex_weather:'Weather station: DHT22 + OLED (ESP32)',ex_car:'Robot car with L298N (Uno)',ex_plant:'Plant watering: soil + relay (ESP32)',ex_alarm:'Motion alarm: PIR + buzzer (ESP32)',ex_parking:'Parking sensor: HC-SR04 + LED (Uno)',ex_stepper:'NEMA 17 stepper: A4988 (ESP32-C3)',ex_picosens:'Light & laser bench: BH1750 (Pico W)',ex_power:'Power monitor: INA219 + OLED (ESP32)'});
 Object.assign(T.ar,{codeTab:'الكود',genNote:'كود مبدئي مكتوب من توصيلاتك. عدّله هنا أو انسخه أو دع المساعد يكتب البرنامج كاملاً.',aiCodePh:'ماذا يفعل البرنامج؟ مثال: افتح سيرفو الباب عند الضغط على الزر',aiCode:'اكتب البرنامج كاملاً بالذكاء الاصطناعي',dlCode:'تنزيل',regen:'أعد البناء من التوصيلات',
  steps:'التوصيل خطوة بخطوة',step:'خطوة',of:'من',prev:'السابق',next:'التالي',connectTo:'وصّل',allConn:'كل التوصيلات',stepTip:'ابدأ بأسلاك الطاقة والأرضي ثم الإشارات. اضغط خطوة لرؤية السلك.',
  menuExamples:'أمثلة',menuShare:'نسخ رابط المشاركة',shareOk:'تم نسخ الرابط — من يفتحه يحصل على هذه الدائرة',shareClaude:'روابط المشاركة تعمل في نسخة GitHub. هنا استخدم "حفظ ملف الدائرة" أو زر المشاركة لهذه الصفحة.',exTitle:'ابدأ من مثال',
- ex_cpsar:'مركبة CPSAR (راسبيري باي 5 + ESP32)',ex_bb:'وميض LED على لوحة تجارب (أونو)',ex_servo:'تحريك سيرفو بمقبض (أونو)',ex_weather:'محطة طقس: DHT22 + OLED (ESP32)',ex_car:'سيارة روبوت مع L298N (أونو)',ex_plant:'ري النباتات: تربة + ريليه (ESP32)',ex_alarm:'إنذار حركة: PIR + جرس (ESP32)',ex_parking:'حساس ركن: HC-SR04 + LED (أونو)'});
+ ex_cpsar:'مركبة CPSAR (راسبيري باي 5 + ESP32)',ex_bb:'وميض LED على لوحة تجارب (أونو)',ex_servo:'تحريك سيرفو بمقبض (أونو)',ex_weather:'محطة طقس: DHT22 + OLED (ESP32)',ex_car:'سيارة روبوت مع L298N (أونو)',ex_plant:'ري النباتات: تربة + ريليه (ESP32)',ex_alarm:'إنذار حركة: PIR + جرس (ESP32)',ex_parking:'حساس ركن: HC-SR04 + LED (أونو)',ex_stepper:'محرك خطوي NEMA 17 مع A4988 (ESP32-C3)',ex_picosens:'ضوء وليزر: BH1750 (Pico W)',ex_power:'مراقبة الطاقة: INA219 + OLED (ESP32)'});
 Object.assign(T.en,{rDef:'Style default',rCurve:'Curved',rOrtho:'Square corners',rStraight:'Straight'});Object.assign(T.ar,{rDef:'حسب النمط',rCurve:'منحنية',rOrtho:'زوايا قائمة',rStraight:'مستقيمة'});
 
 /* ================= boot ================= */
@@ -474,12 +634,12 @@ try{(JSON.parse(localStorage.getItem('cc2_custom')||'[]')).forEach(d=>registerCu
 let saved=null;try{saved=JSON.parse(localStorage.getItem('cc2_state')||'null')}catch(e){}
 if(saved&&saved.st&&saved.st.parts){st=saved.st;st.parts=st.parts.filter(p=>PD[p.type]);st.parts.forEach(p=>p.props=p.props||Object.assign({},PROPS[p.type]||{}));uidN=nextUid();LANG=saved.lang||'en';curWire=saved.wire||'red';ROUTE=saved.route||'';TH=STYLES.find(s=>s.id==saved.style)||STYLES[0];if(saved.env)Object.assign(SIM.env,saved.env);if(saved.ctl)SIM.ctl=saved.ctl}
 $('stage').style.background=TH.bg;if(mobile())side.classList.add('min');applyLang();
-Object.assign(window,{setMake,PCBget:()=>PCB,netHi,checkDesign,netlistText,scopeState:scope,setProbe:k=>{probe=k;render();renderSim()},addPart,addWire,changed,resim,renderSim,render});
+Object.assign(window,{setMake,PCBget:()=>PCB,netHi,checkDesign,netlistText,scopeState:scope,dmmData,setProbe:k=>{probe=k;scope.key=k;scope.pts=[];render();renderSim()},setProbe2:k=>{probe2=k;scope.key2=k;scope.pts2=[];render();renderSim()},addPart,addWire,changed,resim,renderSim,render,openProjects,exportReport});
 let l3=null;function load3D(){if(l3)return l3;l3=Promise.all([fetch('p3d/meta.json').then(r=>r.json()),fetch('p3d/sprites.json').then(r=>r.json())]).then(([m,s])=>{window.SPRITE_DATA=s;P3D=m;if(TH.d3){fit();renderLib()}}).catch(()=>{l3=null;if(TH.d3)toast(LANG=='ar'?'تعذّر تحميل القطع ثلاثية الأبعاد':'Could not load the 3D parts')});return l3}
 window.load3D=load3D;if(TH.d3)load3D();
 if(!st.parts.length){loadCPSAR();hist.length=0}else{changed();setTimeout(fit,30)}
 window.addEventListener('resize',()=>render());
-window.CC={openPhoto,openExamples,loadBreadboardBlink,genCode:()=>genCode(st),registerCustom,setMode,loadCPSAR,runSim:()=>runSim(st),design,openTab,setStyle,fit,sheet};
+window.CC={openPhoto,openExamples,openProjects,exportReport,buildReportHTML,packState,unpackState,loadBreadboardBlink,genCode:()=>genCode(st),registerCustom,setMode,loadCPSAR,runSim:()=>runSim(st),design,openTab,setStyle,fit,sheet};
 
 /* ================= AI settings ================= */
 function settingsHTML(){const P=PROV;const opt=(v,l,dis)=>`<label class="chk" style="margin:4px 0"><input type="radio" name="prov" value="${v}" ${P.kind==v?'checked':''} ${dis?'disabled':''}><span>${l}</span></label>`;
@@ -555,13 +715,82 @@ function renderCode(fromChange){const el=$('p-code');if(fromChange&&codeState.ed
   catch(e){if(!e||e.code!='cancelled')codeState.err=aiErrText(e)}codeState.busy=false;renderCode()};
  if($('cStop'))$('cStop').onclick=()=>AI.ctl&&AI.ctl.abort()}
 
-/* ================= examples ================= */
-const EXAMPLES=[['cpsar',()=>loadCPSAR()],['bb',()=>loadBreadboardBlink()],['parking','Parking sensor with HC-SR04 ultrasonic and LED on Arduino Uno'],['servo','servo door with button on Arduino Uno'],['weather','weather station with temperature humidity and oled on ESP32'],['car','robot car with arduino uno'],['plant','plant watering with soil sensor and pump relay on ESP32'],['alarm','motion alarm with buzzer and led on ESP32']];
+/* ================= examples (visual SVG previews) ================= */
+const EXAMPLES=[
+ ['cpsar',()=>loadCPSAR()],
+ ['bb',()=>loadBreadboardBlink()],
+ ['stepper','NEMA 17 stepper with A4988 on ESP32-C3'],
+ ['picosens','BH1750 light sensor and laser on Pico W'],
+ ['power','INA219 power monitor and OLED on ESP32'],
+ ['parking','Parking sensor with HC-SR04 ultrasonic and LED on Arduino Uno'],
+ ['servo','servo door with button on Arduino Uno'],
+ ['weather','weather station with temperature humidity and oled on ESP32'],
+ ['car','robot car with arduino uno'],
+ ['plant','plant watering with soil sensor and pump relay on ESP32'],
+ ['alarm','motion alarm with buzzer and led on ESP32']
+];
+function buildExamplePreview(key,spec){
+ const savedSt=st,savedCtl=SIM.ctl,savedDmg=SIM.dmg,savedUid=uidN,prevSnap=window.snap;
+ try{
+  st={parts:[],wires:[]};SIM.ctl={};SIM.dmg={};window.snap=()=>{};
+  const th=STYLES.find(s=>s.id=='schem')||TH;
+  let s;
+  if(typeof spec=='function'){
+   // Build lightweight preview without mutating history/DOM
+   if(key=='cpsar'){s={parts:[{uid:1,type:'rpi5',x:0,y:0,rot:0,label:'Pi 5',props:{}},{uid:2,type:'nanoesp32',x:190,y:250,rot:0,label:'ESP32',props:{}},{uid:3,type:'esc45',x:400,y:20,rot:0,label:'ESC',props:{}},{uid:4,type:'vl53l0x',x:420,y:240,rot:0,label:'VL53',props:{}}],wires:[{id:'p1',a:{p:1,i:0},b:{p:2,i:0},c:'grey'},{id:'p2',a:{p:1,i:31},b:{p:3,i:0},c:'yellow'},{id:'p3',a:{p:2,i:22},b:{p:4,i:3},c:'green'}]}}
+   else{s={parts:[{uid:1,type:'uno',x:0,y:0,rot:0,label:'Uno',props:{}},{uid:2,type:'breadboard',x:320,y:0,rot:0,label:'BB',props:{}},{uid:3,type:'led',x:440,y:40,rot:0,label:'LED',props:{}},{uid:4,type:'resistor',x:370,y:60,rot:0,label:'220Ω',props:{r:220}}],wires:[{id:'p1',a:{p:1,i:4},b:{p:2,i:1},c:'yellow'},{id:'p2',a:{p:1,i:3},b:{p:2,i:8},c:'black'}]}}
+  } else {
+   const plan=offlineDesign(spec),pMap={},ns={parts:[],wires:[]};let u=1;
+   for(const x of plan.parts){if(!PD[x.type])continue;const p={uid:u++,type:x.type,x:0,y:0,rot:0,label:x.label||'',props:Object.assign({},PROPS[x.type]||{},x.props||{})};pMap[x.ref]=p;ns.parts.push(p)}
+   layout(ns.parts);
+   const used={};const pr=q=>{const k=q.indexOf('.');if(k<0)return null;const p=pMap[q.slice(0,k)];if(!p)return null;const i=resolvePin(p.type,q.slice(k+1),used);if(i<0)return null;used[p.type+i]=(used[p.type+i]||0)+1;return{p:p.uid,i}};
+   for(const w of plan.wires){const a=pr(w.from),b=pr(w.to);if(a&&b)ns.wires.push({id:'pw'+(u++),a,b,c:WC[w.color]?w.color:'green'})}
+   s=ns;
+  }
+  const vb=sceneBounds(s);
+  return`<svg viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${scene(s,th,{pid:'ex'+key,vb})}</svg>`;
+ }catch(e){return''}finally{window.snap=prevSnap;st=savedSt;SIM.ctl=savedCtl;SIM.dmg=savedDmg;uidN=savedUid}}
 function openExamples(){const g=$('sgrid');$('modal').querySelector('h3').textContent=t('exTitle');
- g.innerHTML=EXAMPLES.map(([k])=>`<button class="scard" data-ex="${k}" style="padding:14px;min-height:90px"><div style="padding:0;display:block"><b style="font-size:14.5px">${esc(t('ex_'+k))}</b></div></button>`).join('');
+ g.innerHTML=EXAMPLES.map(([k,spec])=>`<button class="scard" data-ex="${k}">${buildExamplePreview(k,spec)}<div><b>${esc(t('ex_'+k))}</b></div></button>`).join('');
  g.onclick=e=>{const b=e.target.closest('[data-ex]');if(!b)return;const ex=EXAMPLES.find(x=>x[0]==b.dataset.ex);$('modal').classList.remove('on');g.onclick=styleClick;$('modal').querySelector('h3').textContent=t('pickStyle');
   if(typeof ex[1]=='function')ex[1]();else{applyPlan(offlineDesign(ex[1]),false);uidN=nextUid();changed();setTimeout(fit,40)}codeState.edited=false;toast(t('ex_'+ex[0]))};
  $('modal').classList.add('on')}
+
+/* ================= multi-project manager ================= */
+function loadProjs(){try{return JSON.parse(localStorage.getItem('cc2_projects')||'[]')}catch(e){return[]}}
+function saveProjs(list){try{localStorage.setItem('cc2_projects',JSON.stringify(list))}catch(e){toast('Storage full')}}
+function renderProjects(){const el=$('prbody');if(!el)return;const list=loadProjs(),ar=LANG=='ar';
+ const defName=(st.parts.find(p=>BOARDS[p.type])||st.parts[0]||{label:'Circuit'}).label;
+ el.innerHTML=`<div class="row" style="margin-bottom:10px"><input class="txt" id="prName" style="flex:1 1 200px" placeholder="${t('projNamePh')}" value="${esc(defName)}"><button class="btn pri" id="prSave">💾 ${t('projSave')}</button></div>
+ ${list.length?`<div class="plist">${list.map((p,i)=>`<div class="pitem"><div><b>${esc(p.name)}</b><small>${p.st.parts.length} ${ar?'قطع':'parts'} · ${p.st.wires.length} ${ar?'أسلاك':'wires'} · ${esc(new Date(p.ts).toLocaleString())}</small></div><div class="row" style="gap:4px"><button class="btn sm go" data-pr="load" data-i="${i}">${t('projLoad')}</button><button class="btn sm" data-pr="upd" data-i="${i}">${t('projUpd')}</button><button class="btn sm" data-pr="dup" data-i="${i}">${t('projDup')}</button><button class="btn sm" data-pr="del" data-i="${i}">🗑</button></div></div>`).join('')}</div>`:`<p class="muted">${t('projEmpty')}</p>`}`;
+ $('prSave').onclick=()=>{const nm=($('prName').value||'Untitled').trim();const L=loadProjs();L.unshift({id:'p'+Date.now(),name:nm,ts:Date.now(),style:TH.id,st:JSON.parse(JSON.stringify(st)),ctl:JSON.parse(JSON.stringify(SIM.ctl)),env:JSON.parse(JSON.stringify(SIM.env))});saveProjs(L);renderProjects();toast(ar?'تم الحفظ':'Project saved')};
+ el.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.pr,L=loadProjs(),p=L[i];if(!p)return;
+  if(a=='load'){snap();st=JSON.parse(JSON.stringify(p.st));st.parts=st.parts.filter(q=>PD[q.type]);if(p.ctl)SIM.ctl=JSON.parse(JSON.stringify(p.ctl));if(p.env)Object.assign(SIM.env,p.env);SIM.dmg={};uidN=nextUid();if(p.style)setStyle(p.style);sel=null;changed();fit();$('projmodal').classList.remove('on');toast(p.name)}
+  else if(a=='upd'){p.st=JSON.parse(JSON.stringify(st));p.style=TH.id;p.ctl=JSON.parse(JSON.stringify(SIM.ctl));p.env=JSON.parse(JSON.stringify(SIM.env));p.ts=Date.now();saveProjs(L);renderProjects();toast(ar?'تم التحديث':'Updated')}
+  else if(a=='dup'){L.splice(i+1,0,{...JSON.parse(JSON.stringify(p)),id:'p'+Date.now(),name:p.name+' (copy)',ts:Date.now()});saveProjs(L);renderProjects()}
+  else if(a=='del'){L.splice(i,1);saveProjs(L);renderProjects()}})}
+function openProjects(){renderProjects();$('projmodal').classList.add('on')}
+
+/* ================= printable lab report ================= */
+function buildReportHTML(){
+ runSim(st);const vb=sceneBounds(st);vb.y-=20;vb.h+=24;
+ const schemTh=STYLES.find(s=>s.id=='schem')||TH;
+ const svgMain=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" style="width:100%;max-height:420px;border:1px solid #cbd5e1;border-radius:8px">${scene(st,TH,{pid:'rp1',vb,sim:SIM.res})}</svg>`;
+ const svgSch=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" style="width:100%;max-height:380px;border:1px solid #cbd5e1;border-radius:8px">${scene(st,schemTh,{pid:'rp2',vb})}</svg>`;
+ const erc=checkDesign(),simW=(SIM.res?SIM.res.warn:[]).filter(w=>w.lvl!='info');
+ const rows=bomRows();let tot=0;const bomTr=rows.map(r=>{const u=unitFor(r.d);tot+=u.p*r.q;return`<tr><td>${esc(r.d.en)}</td><td>${r.q}</td><td>${u.p.toFixed(3)}</td><td>${(u.p*r.q).toFixed(3)}</td><td>${esc(u.src)}</td></tr>`}).join('');
+ const wrTr=connSteps().map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.a)}</td><td>${esc(x.b)}</td><td>${esc(x.c)}</td></tr>`).join('');
+ const cd=genCode(st);const title=(st.parts.find(p=>BOARDS[p.type])||{label:'CircuitCraft Project'}).label+' — Lab Report';
+ return`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>body{font:13.5px/1.5 system-ui,-apple-system,sans-serif;color:#0f172a;max-width:960px;margin:24px auto;padding:0 20px}h1{margin:0 0 4px}h2{border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-top:26px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}pre{background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:12px;overflow:auto;font:12px ui-monospace,monospace}.meta{color:#475569;margin-bottom:16px}.ok{color:#15803d;font-weight:600}.bad{color:#b91c1c}@media print{.noprint{display:none}body{margin:0}}</style></head><body>
+<div class="noprint" style="margin-bottom:12px"><button onclick="window.print()" style="padding:8px 16px;font:inherit;cursor:pointer">Print / Save as PDF</button></div>
+<h1>${esc(title)}</h1><div class="meta">Generated by CircuitCraft · ${new Date().toLocaleString()} · ${st.parts.length} parts · ${st.wires.length} wires</div>
+<h2>1. Circuit Diagram</h2>${svgMain}<h2>2. Schematic View</h2>${svgSch}
+<h2>3. Design Check (ERC v2) &amp; Simulation</h2>${erc.length||simW.length?`<ul>${erc.concat(simW).map(x=>`<li class="${x.lvl=='err'?'bad':''}">[${esc(x.lvl)}] ${esc(x.txt)}</li>`).join('')}</ul>`:`<p class="ok">✓ No wiring or electrical violations detected.</p>`}
+<h2>4. Bill of Materials (OMR)</h2><table><tr><th>Part</th><th>Qty</th><th>Unit (OMR)</th><th>Subtotal</th><th>Source</th></tr>${bomTr}<tr><th colspan="3">Estimated Total</th><th colspan="2">${tot.toFixed(3)} OMR</th></tr></table>
+<h2>5. Step-by-Step Wiring</h2><table><tr><th>#</th><th>From</th><th>To</th><th>Wire</th></tr>${wrTr}</table>
+<h2>6. Generated Starter Code (${esc(cd.file)})</h2><pre>${esc(cd.code)}</pre></body></html>`}
+function exportReport(){inlineSprites().then(()=>dl('circuitcraft-lab-report-'+new Date().toISOString().slice(0,10)+'.html',buildReportHTML(),'text/html'))}
 const styleClick=$('sgrid').onclick;
 $('bStyle').onclick=()=>{$('sgrid').onclick=styleClick;$('modal').querySelector('h3').textContent=t('pickStyle');renderGallery();$('modal').classList.add('on')};
 function loadBreadboardBlink(){snap();st={parts:[],wires:[]};sel=null;SIM.dmg={};SIM.ctl={};
